@@ -50,6 +50,33 @@ CREATE TABLE IF NOT EXISTS host_connections (
     test_info    TEXT
 );
 
+-- Client: Ordner, die synchronisiert werden sollen (path relativ zur Freigabe, "" = ganze Freigabe).
+-- Bewusst nicht an die Verbindung gebunden: Wer die Adresse wechselt (z. B. Heimnetz -> VPN),
+-- behält seine Auswahl.
+CREATE TABLE IF NOT EXISTS selections (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    share_id   INTEGER NOT NULL,
+    share_name TEXT NOT NULL,
+    path       TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (share_id, path)
+);
+
+-- Client: Filterregeln (Ausschließen schlägt Einschließen).
+CREATE TABLE IF NOT EXISTS rules (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind       TEXT NOT NULL CHECK (kind IN ('include', 'exclude')),
+    pattern    TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (kind, pattern)
+);
+
+-- Client: einfache Einstellungen (Dateitypen, maximale Größe).
+CREATE TABLE IF NOT EXISTS client_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 -- Index der Dateien in den Freigaben (Pfad relativ zur Freigabe).
 -- hash = NULL heißt: Prüfsumme noch nicht berechnet oder Datei seit dem letzten Mal geändert.
 CREATE TABLE IF NOT EXISTS files (

@@ -1,0 +1,74 @@
+"""Client: Abfragen beim Host (Freigaben, Ordner, Dateilisten)."""
+
+from collections.abc import Iterator
+
+import httpx
+
+from app.client.connection import TIMEOUT, USER_AGENT, Connection, describe_error
+
+PAGE = 5000
+
+
+class HostError(Exception):
+    """Der Host ist nicht erreichbar oder lehnt ab. Die Meldung darf direkt angezeigt werden."""
+
+
+class HostClient:
+    def __init__(self, connection: Connection, transport: httpx.BaseTransport | None = None) -> None:
+        self._http = httpx.Client(
+            base_url=connection.url,
+            timeout=TIMEOUT,
+            transport=transport,
+            headers={"User-Agent": USER_AGENT, "Authorization": f"Bearer {connection.token}"},
+        )
+
+    def __enter__(self) -> "HostClient":
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._http.close()
+
+    def _get(self, path: str, params: dict | None = None, not_found: str = "Nicht gefunden.") -> dict:
+        try:
+            response = self._http.get(path, params=params)
+        except httpx.HTTPError as exc:
+            raise HostError(describe_error(exc)) from exc
+        if response.status_code == 401:
+            raise HostError("Der Host lehnt den Token ab (falsch oder widerrufen). Bitte in den Einstellungen prüfen.")
+        if response.status_code == 404:
+            raise HostError(not_found)
+        if response.status_code == 429:
+            raise HostError("Zu viele Fehlversuche. Bitte eine Minute warten.")
+        if response.status_code != 200:
+            raise HostError(f"Der Host antwortete unerwartet (HTTP {response.status_code}).")
+        try:
+            data = response.json()
+        except ValueError:
+            raise HostError("Der Host antwortete mit etwas, das keine gültige Antwort ist.") from None
+        if not isinstance(data, dict):
+            raise HostError("Der Host antwortete mit etwas, das keine gültige Antwort ist.")
+        return data
+
+    def manifest(self) -> dict:
+        return self._get("/api/manifest")
+
+    def tree(self, share_id: int, path: str = "") -> dict:
+        return self._get(
+            "/api/tree",
+            {"share": share_id, "path": path},
+            not_found="Diesen Ordner gibt es beim Host nicht (mehr) oder du darfst ihn nicht sehen.",
+        )
+
+    def iter_files(self, share_id: int, page: int = PAGE) -> Iterator[dict]:
+        """Alle fertigen Dateien einer Freigabe, seitenweise vom Host geholt."""
+        after = 0
+        while True:
+            data = self._get(
+                "/api/manifest",
+                {"share": share_id, "after": after, "limit": page},
+                not_found="Diese Freigabe gibt es beim Host nicht (mehr) oder du darfst sie nicht sehen.",
+            )
+            yield from data.get("files", [])
+            after = data.get("next")
+            if after is None:
+                return

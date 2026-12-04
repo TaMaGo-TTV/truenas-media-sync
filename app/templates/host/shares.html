@@ -10,7 +10,7 @@
     <div class="muted path">{{ s.path }}</div>
     {% set st = stats.get(s.id) %}
     <div class="muted">
-      {% if st %}{{ st.files|number }} Dateien · {{ st.bytes|filesize }}{% else %}noch nicht gescannt{% endif %}
+      {% if st %}{{ st.files|dateien }} · {{ st.bytes|filesize }}{% else %}noch nicht gescannt{% endif %}
     </div>
     <form method="post" action="/shares/{{ s.id }}/delete"
           data-confirm="Freigabe „{{ s.name }}“ entfernen? Die Dateien bleiben unverändert."

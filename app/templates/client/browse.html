@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Durchsuchen{% endblock %}
+{% block content %}
+<h1>Durchsuchen</h1>
+
+{% if no_host %}
+<div class="card">
+  <p>Es ist noch kein Host eingetragen.</p>
+  <a class="btn btn-primary btn-wide" href="/settings">Host einrichten</a>
+</div>
+{% elif error %}
+<div class="notice notice-error" role="alert">{{ error }}</div>
+<div class="actions">
+  <a class="btn" href="{{ back }}">Noch einmal versuchen</a>
+  <a class="btn" href="/browse">Zu den Freigaben</a>
+  <a class="btn" href="/settings">Einstellungen</a>
+</div>
+{% else %}
+
+{% if crumbs %}
+<nav class="crumbs" aria-label="Pfad">
+  {% for c in crumbs %}
+    {% if not loop.last %}<a href="{{ c.url }}">{{ c.name }}</a><span>/</span>{% else %}<strong>{{ c.name }}</strong>{% endif %}
+  {% endfor %}
+</nav>
+{% else %}
+<p class="muted">Tippe auf ein Kästchen, um einen Ordner zu synchronisieren. Tippe auf den Namen, um ihn zu öffnen.</p>
+{% endif %}
+
+{% macro checkbox(row, label_name) %}
+<form method="post" action="/browse/toggle" class="cbox-form">
+  <input type="hidden" name="share_id" value="{{ row.share_id }}">
+  <input type="hidden" name="share_name" value="{{ share_name_for_form or row.name }}">
+  <input type="hidden" name="path" value="{{ row.path }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <button type="submit" class="cbox cbox-{{ row.state }}"
+          aria-label="{{ label_name }}: {% if row.state == 'selected' %}ausgewählt, tippen zum Abwählen{% elif row.state == 'inherited' %}über einen übergeordneten Ordner ausgewählt{% elif row.state == 'partial' %}enthält Auswahl{% else %}nicht ausgewählt, tippen zum Auswählen{% endif %}"
+          {% if row.state == 'inherited' %}title="Schon über einen übergeordneten Ordner gewählt"{% endif %}></button>
+</form>
+{% endmacro %}
+
+{% if share_id is defined and rel != "" %}
+<div class="card list">
+  <div class="row tree">
+    {{ checkbox({"share_id": share_id, "path": rel, "state": here_state, "name": rel.split("/")[-1]}, "Dieser Ordner") }}
+    <div class="tree-link"><span>Diesen ganzen Ordner synchronisieren</span>
+      <small class="muted">{% if here_state == "inherited" %}schon über einen übergeordneten Ordner gewählt{% elif here_state == "selected" %}ausgewählt{% endif %}</small></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card list">
+  {% for r in rows %}
+  <div class="row tree">
+    {{ checkbox(r, r.name) }}
+    <a class="tree-link" href="{{ r.url }}">
+      <span>{{ r.name }}</span>
+      <small class="muted">{{ r.files|dateien }} · {{ r.bytes|filesize }}
+        {% if r.state == "selected" %}· <b class="state-ok">ausgewählt</b>
+        {% elif r.state == "inherited" %}· <b class="state-ok">über übergeordneten Ordner</b>
+        {% elif r.state == "partial" %}· <b class="state-part">enthält Auswahl</b>{% endif %}</small>
+    </a>
+  </div>
+  {% else %}
+  <p class="muted pad">{{ empty_hint }}</p>
+  {% endfor %}
+</div>
+
+{% if files %}
+<details class="card">
+  <summary>Dateien in diesem Ordner ({{ files_total|number }})</summary>
+  <ul class="files">
+    {% for f in files %}<li><span>{{ f.name }}</span><small class="muted">{{ f.size|filesize }}</small></li>{% endfor %}
+  </ul>
+  {% if files_total > files|length %}<p class="muted">… und {{ (files_total - files|length)|number }} weitere</p>{% endif %}
+</details>
+{% endif %}
+
+{% if share_id is not defined %}
+<h2>Deine Auswahl</h2>
+{% if selections %}
+<div class="card list">
+  {% for s in selections %}
+  <div class="row tree">
+    <div class="tree-link"><span>{{ s.label }}</span></div>
+    <form method="post" action="/selection/{{ s.id }}/delete">
+      <input type="hidden" name="back" value="{{ back }}">
+      <button class="btn btn-ghost" type="submit" aria-label="{{ s.label }} aus der Auswahl entfernen">Entfernen</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Noch nichts ausgewählt.</p></div>
+{% endif %}
+{% endif %}
+
+<div class="cta-bar">
+  <a class="btn btn-primary btn-wide" href="/rules">
+    {{ selections|length }} Ordner ausgewählt · Weiter zu den Regeln
+  </a>
+</div>
+{% endif %}
+{% endblock %}

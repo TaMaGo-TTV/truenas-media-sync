@@ -6,7 +6,7 @@
   {% for s in shares %}
   <div class="card">
     <div class="value">{{ s.name }}</div>
-    <div class="muted">{{ s.files|number }} Dateien · {{ s.bytes|filesize }}</div>
+    <div class="muted">{{ s.files|dateien }} · {{ s.bytes|filesize }}</div>
     {% if s.pending %}<div class="muted">{{ s.pending|number }} weitere noch in Vorbereitung</div>{% endif %}
   </div>
   {% endfor %}

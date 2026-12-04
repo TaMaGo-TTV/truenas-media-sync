@@ -106,7 +106,9 @@ app/
                    #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
                    #       clients.py (Clients, Tokens), client_routes.py (Seiten), api.py (Bearer-API)
   client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
-                   #         connection.py (Host-Adresse/Token speichern, Verbindung testen)
+                   #         connection.py (Host-Adresse/Token speichern, Verbindung testen),
+                   #         hostapi.py (Abfragen beim Host), browse_routes.py + selection.py (Durchsuchen,
+                   #         Auswahl), rules_routes.py + rules.py (Regeln, Filter), plan.py (Vorschau)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
 tests/             # pytest-Tests
@@ -159,12 +161,26 @@ docker-compose.yml # Beispiel-Stack für Portainer
   Ergebnis wird gespeichert und im Dashboard gezeigt (Freigaben mit Dateizahl/Größe). Der Token liegt im
   Klartext in der Datenbank unter /config (der Client muss ihn senden können), wird aber nie angezeigt
   (nur die letzten 4 Zeichen). Tabelle `host_connections` ist für mehrere Hosts (Stufe 0.5) vorbereitet
+- Host `GET /api/tree?share=&path=`: Unterordner (mit Zahl/Größe aller Dateien darunter) und Dateien direkt im
+  Ordner, aus dem Index (nur fertige Dateien). Ordnergrenzen per Bereichsabfrage auf `path` („a/“ bis „a0“),
+  damit „Serie“ nicht „Serie 2“ miterfasst
+- Client „Durchsuchen“: fertig. Freigaben und Ordner des Hosts als Liste mit Kästchen (Tippen aufs Kästchen
+  wählt, auf den Namen öffnet). Zustände: ausgewählt / über übergeordneten Ordner / enthält Auswahl. Wer einen
+  übergeordneten Ordner wählt, ersetzt die Auswahlen darunter. Ausgewählt werden Ordner (rekursiv), die Auswahl
+  hängt nicht an der Verbindung (Adresswechsel LAN -> VPN behält sie). Bewusste Abweichung: Auf dem PC gibt es
+  vorerst dieselbe Listenansicht statt eines aufklappbaren Baums (das braucht HTMX)
+- Client „Regeln“: fertig. Muster (Einschließen/Ausschließen), Dateitypen, maximale Größe. Reihenfolge der
+  Prüfung: Ausschließen -> Dateityp -> Größe -> Einschließen (Ausschließen gewinnt immer). Muster ohne „/“ passen
+  auf Datei- oder Ordnernamen, mit „/“ auf den Pfad ab der Freigabe; Groß-/Kleinschreibung egal. „Vorschau
+  berechnen“ holt die Dateilisten vom Host und zeigt, was geladen würde (ohne etwas zu laden). Dieselben
+  Bausteine (hostapi, selection, rules.Filter) nutzt später die Sync-Engine
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- Nächste Schritte laut Bauplan: Client „Durchsuchen“ und „Regeln“, Sync-Engine, VPN-Anbindung (Tailscale)
+- Nächste Schritte laut Bauplan: Sync-Engine (Zielordner, Download in .part-Dateien, Fortsetzen, Zeitplan,
+  Aktivität), VPN-Anbindung (Tailscale)
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`
