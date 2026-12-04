@@ -27,7 +27,11 @@ Router Ports geöffnet werden und ohne dass der Host aus dem Internet erreichbar
 ## Wenn etwas nicht klappt
 - „Der Proxy (…) ist nicht erreichbar“: Läuft der Tailscale-Container im Client-Stack? Heißt der Dienst `tailscale`
   und der Port `1055`?
-- „Der Proxy (…) konnte den Host nicht erreichen“: VPN-Adresse des Hosts stimmt nicht, der Tailscale-Container des
-  Hosts läuft nicht, oder die Zugriffsregeln verbieten es (Port 8088, Tags).
+- „Der Proxy (…) konnte den Host nicht erreichen … General SOCKS server failure“: Tailscale meldet jeden
+  gescheiterten Verbindungsaufbau so. Häufigste Ursache: In der Adresse fehlt der Port. Ohne Port wird 80 versucht,
+  der Host hört im VPN aber auf 8088 (`http://100.x.y.z:8088`). Im Log des Client-Tailscale steht dann
+  `socks5: client connection failed: connect tcp 100.x.y.z:80: connection was refused` (die Portnummer am Ende
+  zeigt, was die App versucht hat). Sonst: VPN-Adresse falsch, der Tailscale-Container des Hosts läuft nicht,
+  oder die Zugriffsregeln verbieten es (Port 8088, Tags).
 - Im Tailscale-Container „requested tags … are invalid or not permitted“: Die Tags stehen nicht unter `tagOwners`.
 - Logs: Portainer → Containers → (Tailscale-Container) → Logs.

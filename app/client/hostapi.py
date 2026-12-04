@@ -20,6 +20,7 @@ class HostError(Exception):
 class HostClient:
     def __init__(self, connection: Connection, transport: httpx.BaseTransport | None = None) -> None:
         self._proxy = connection.proxy
+        self._url = connection.url
         self._http = make_client(
             connection.url,
             connection.proxy,
@@ -32,6 +33,10 @@ class HostClient:
     def proxy(self) -> str | None:
         return self._proxy
 
+    @property
+    def url(self) -> str:
+        return self._url
+
     def __enter__(self) -> "HostClient":
         return self
 
@@ -42,7 +47,7 @@ class HostClient:
         try:
             response = self._http.get(path, params=params)
         except httpx.HTTPError as exc:
-            raise HostError(describe_error(exc, self._proxy)) from exc
+            raise HostError(describe_error(exc, self._proxy, self._url)) from exc
         if response.status_code == 401:
             raise HostError("Der Host lehnt den Token ab (falsch oder widerrufen). Bitte in den Einstellungen prüfen.")
         if response.status_code == 404:

@@ -600,7 +600,7 @@ class SyncEngine:
                 totals["downloaded_bytes"] += item.size
                 return "done"
             except httpx.HTTPError as exc:
-                last_error = describe_error(exc, host.proxy)
+                last_error = describe_error(exc, host.proxy, host.url)
             except _Retry as exc:
                 last_error = str(exc)
             except _Corrupt as exc:

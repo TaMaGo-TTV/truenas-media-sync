@@ -167,15 +167,36 @@ def store_result(conn: sqlite3.Connection, result: TestResult) -> None:
     conn.commit()
 
 
-def describe_error(exc: Exception, proxy: str | None = None) -> str:
+def _missing_port_hint(url: str | None) -> str:
+    """Hinweis, wenn in der Adresse kein Port steht (dann gilt 80 bzw. 443, der Host hört aber auf einem anderen)."""
+    if not url:
+        return ""
+    try:
+        parts = urlsplit(url)
+        if parts.port is not None:
+            return ""
+    except ValueError:
+        return ""
+    default = 443 if parts.scheme == "https" else 80
+    return (
+        f"In der Adresse fehlt der Port, deshalb wird Port {default} versucht. "
+        "Der Host hört im VPN meist auf Port 8088, die Adresse sieht dann so aus: http://100.x.y.z:8088. "
+    )
+
+
+def describe_error(exc: Exception, proxy: str | None = None, url: str | None = None) -> str:
     """Übersetzt einen Verbindungsfehler in eine verständliche Meldung."""
     text = str(exc).lower()
     if proxy:
         # Mit Proxy betrifft ein Verbindungsfehler zuerst den Proxy, nicht den Host.
         if isinstance(exc, httpx.ProxyError):
+            # Tailscale meldet jeden gescheiterten Verbindungsaufbau gleich („General SOCKS server failure“),
+            # egal ob der Port falsch ist, der Dienst nicht läuft oder die Zugriffsregeln es verbieten.
             return (
-                f"Der Proxy ({proxy}) konnte den Host nicht erreichen: {exc}. "
-                "Ist das VPN verbunden und stimmt die Adresse des Hosts (im VPN, nicht die im Heimnetz)?"
+                f"Der Proxy ({proxy}) konnte den Host nicht erreichen: {exc} "
+                + _missing_port_hint(url)
+                + "Prüfe: (1) Die Adresse muss die VPN-Adresse des Hosts samt Port sein, nicht die im Heimnetz. "
+                "(2) Der Tailscale-Container beim Host läuft. (3) Die Zugriffsregeln in Tailscale erlauben den Zugriff."
             )
         if isinstance(exc, httpx.ConnectError):
             return (
@@ -225,7 +246,7 @@ def run_test(
         with make_client(url, proxy, transport, timeout=TIMEOUT) as http:
             return _run_steps(http, token)
     except httpx.HTTPError as exc:
-        return TestResult(False, describe_error(exc, proxy))
+        return TestResult(False, describe_error(exc, proxy, url))
 
 
 def _run_steps(http: httpx.Client, token: str) -> TestResult:

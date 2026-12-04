@@ -80,6 +80,10 @@ def test_alte_datenbank_bekommt_die_proxy_spalte(tmp_path):
 def test_fehlertexte_mit_proxy():
     proxy = "socks5://tailscale:1055"
     assert "Proxy" in describe_error(httpx.ProxyError("Host unreachable"), proxy) and "erreichen" in describe_error(httpx.ProxyError("x"), proxy)
+    general = describe_error(httpx.ProxyError("Proxy Server could not connect: General SOCKS server failure."), proxy, "http://100.1.2.3:8088")
+    assert "General SOCKS server failure" in general and "VPN-Adresse des Hosts samt Port" in general
+    assert "Tailscale-Container beim Host" in general and "Zugriffsregeln" in general
+    assert "fehlt der Port" not in general  # Port ist angegeben
     refused = describe_error(httpx.ConnectError("[Errno 111] Connection refused"), proxy)
     assert "Proxy" in refused and "nicht erreichbar" in refused and "Tailscale" in refused
     # ohne Proxy bleibt es bei den bisherigen Texten
@@ -142,6 +146,26 @@ def test_ohne_proxy_ist_der_vpn_name_nicht_erreichbar(live_host):
 def test_proxy_kennt_den_namen_nicht(vpn, live_host):
     result = cm.run_test("http://gibt-es-nicht:8088", live_host.token, proxy=vpn.url)
     assert not result.ok and "Proxy" in result.message and "nicht erreichen" in result.message
+
+
+@pytest.mark.parametrize("url,default", [("http://media-sync-host", 80), ("https://media-sync-host", 443)])
+def test_fehlender_port_wird_im_fehler_genannt(vpn, live_host, url, default):
+    """Genau der Fall aus der Praxis: Adresse ohne Port, der Host hört nur auf 8088."""
+    result = cm.run_test(url, live_host.token, proxy=vpn.url)
+    assert not result.ok
+    assert "fehlt der Port" in result.message and f"Port {default}" in result.message and ":8088" in result.message
+    assert vpn.requests[-1][2] == default  # der Proxy wurde wirklich nach Port 80/443 gefragt
+
+
+def test_mit_port_kein_hinweis_auf_fehlenden_port(vpn, live_host):
+    result = cm.run_test("http://gibt-es-nicht:8088", live_host.token, proxy=vpn.url)
+    assert not result.ok and "fehlt der Port" not in result.message
+
+
+def test_fehlender_port_auch_beim_durchsuchen(web, vpn, live_host):
+    web.post("/settings/connection", data={"url": "http://media-sync-host", "token": live_host.token, "proxy": vpn.url})
+    page = web.get("/browse").text
+    assert "fehlt der Port" in page
 
 
 def test_proxy_nicht_erreichbar(live_host):

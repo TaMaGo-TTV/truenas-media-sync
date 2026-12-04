@@ -198,7 +198,8 @@ docker-compose.yml # Beispiel-Stack für Portainer
 - VPN (Tailscale): Die App selbst bleibt VPN-neutral. Der Client kann seine Anfragen über einen optionalen
   Proxy (`socks5://…`, Feld in den Einstellungen, Spalte `host_connections.proxy`) schicken; Namen löst der Proxy
   auf (wie Tailscale es tut). Fehlermeldungen unterscheiden „Proxy nicht erreichbar“ und „Proxy erreicht den Host
-  nicht“. Vorlagen in `docs/vpn/`: Tailscale-Container im Userspace-Modus, kein /dev/net/tun und keine Rechte
+  nicht“ (mit Hinweis, wenn in der Adresse der Port fehlt; Tailscale meldet jeden Fehlschlag als „General SOCKS
+  server failure“). Vorlagen in `docs/vpn/`: Tailscale-Container im Userspace-Modus, kein /dev/net/tun und keine Rechte
   nötig (am Jail ändert sich nichts). Host: Tailscale reicht Port 8088 aus dem VPN an die App weiter
   (`TS_SERVE_CONFIG`, TCP-Weiterleitung). Client: `TS_SOCKS5_SERVER`. Zugriffsregeln: Tag `mediasync-client`
   darf nur `mediasync-host:8088`. Mit Tests geprüft: der Proxy-Weg (echter SOCKS5-Testserver), die Vorlagen

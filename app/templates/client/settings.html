@@ -32,8 +32,9 @@
     <input id="proxy" name="proxy" type="text" value="{{ form_proxy }}" placeholder="z. B. socks5://tailscale:1055"
            autocapitalize="none" autocomplete="off" spellcheck="false">
     <p class="muted">Nur nötig, wenn der Host über ein VPN erreichbar ist, das als eigener Container im Stack läuft
-      (Tailscale im „Userspace“-Modus). Dann trägst du oben die VPN-Adresse des Hosts ein und hier die Adresse des
-      Tailscale-Containers. Ohne VPN oder bei einem VPN auf dem Server selbst bleibt das Feld leer.</p>
+      (Tailscale im „Userspace“-Modus). Dann trägst du oben die VPN-Adresse des Hosts <strong>mit Port</strong> ein
+      (z. B. <span class="path">http://100.x.y.z:8088</span>) und hier die Adresse des Tailscale-Containers.
+      Ohne VPN oder bei einem VPN auf dem Server selbst bleibt das Feld leer.</p>
   </details>
 
   <button class="btn btn-primary btn-wide" type="submit">Speichern und testen</button>
