@@ -102,7 +102,7 @@ app/
   db.py            # SQLite in /config (Schema wird beim Öffnen sichergestellt)
   web.py           # Templates, Menü, /login und /logout (beide Rollen)
   api/health.py    # GET /api/health (beide Rollen, ohne Login)
-  host/            # Host: routes.py (Seiten), shares.py (Freigaben-Logik)
+  host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash)
   client/          # Client: routes.py (Dashboard, mehr folgt)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
@@ -121,13 +121,20 @@ docker-compose.yml # Beispiel-Stack für Portainer
 | `CONFIG_DIR` | Standard `/config` (Datenbank, Schlüssel) |
 | `DATA_DIR` | Standard `/data` (Host: Daten nur lesend; Client: Ziel) |
 | `PORT` | Standard `8000` im Container |
+| `SCAN_INTERVAL_HOURS` | Host: Pause zwischen automatischen Scans, Standard `24`, `0` = nur manuell. Der erste Scan ist immer manuell |
+| `HASH_FILES` | Host: `1` (Standard) berechnet Prüfsummen, `0` scannt nur die Dateiliste |
+| `TZ` | Zeitzone für Anzeigen, z. B. `Europe/Berlin` |
 
 ## 8. Stand der Umsetzung
 - Grundgerüst, `/api/health`, CI und Image-Build: fertig
 - Login für die Weboberfläche, Freigaben im Host (Anlegen, Ordner-Auswahl, Entfernen): fertig
+- Indexer (Host): fertig. Scan der Metadaten, danach Prüfsummen (xxh3-64) nur für neue/geänderte Dateien,
+  im Hintergrund mit Fortschritt, abbrechbar und fortsetzbar. Schutz: Bei nicht lesbaren oder
+  plötzlich leeren Freigaben wird nichts aus dem Index gelöscht (wichtig für spätere Löschregeln)
+- Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- Nächste Schritte laut Bauplan: Indexer, Clients und Tokens, API, dann die Client-Seite
+- Nächste Schritte laut Bauplan: Clients und Tokens, API (Manifest, Datei-Download), dann die Client-Seite
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`

@@ -1,5 +1,7 @@
 """Einstiegspunkt: baut die FastAPI-App passend zur ROLE."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -9,6 +11,7 @@ from app import __version__, web
 from app.api import health
 from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
 from app.config import Settings, load_settings
+from app.host.indexer import Indexer
 
 SESSION_MAX_AGE = 7 * 24 * 3600  # Anmeldung bleibt 7 Tage
 
@@ -16,11 +19,31 @@ SESSION_MAX_AGE = 7 * 24 * 3600  # Anmeldung bleibt 7 Tage
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # Läuft nur beim echten Serverstart, nicht beim bloßen Erzeugen der App.
+        indexer = getattr(app.state, "indexer", None)
+        if indexer is not None:
+            indexer.mark_interrupted()  # Lauf, der beim letzten Beenden noch aktiv war
+            if settings.scan_interval_hours > 0:
+                indexer.start_scheduler()
+        yield
+        if indexer is not None:
+            indexer.stop()
+
     app = FastAPI(
         title=f"TrueNAS Media Sync ({settings.role})",
         version=__version__,
+        lifespan=lifespan,
     )
     app.state.settings = settings
+    if settings.role == "host":
+        app.state.indexer = Indexer(
+            settings.config_dir,
+            settings.data_dir,
+            hash_files=settings.hash_files,
+            interval_hours=settings.scan_interval_hours,
+        )
     app.state.login_limiter = LoginLimiter()
 
     app.add_middleware(

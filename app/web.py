@@ -1,6 +1,10 @@
 """Gemeinsame Teile der Weboberfläche: Templates, Login-Seiten, Menü."""
 
+import os
+from datetime import timezone
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -11,6 +15,41 @@ from app.auth import check_password
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+_SIZE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
+
+
+def filesize(value) -> str:
+    """1536 -> "1,5 KiB" (1024er-Schritte wie bei TrueNAS)."""
+    number = float(value or 0)
+    unit = 0
+    while number >= 1024 and unit < len(_SIZE_UNITS) - 1:
+        number /= 1024
+        unit += 1
+    text = f"{number:.0f}" if unit == 0 else f"{number:.1f}".replace(".", ",")
+    return f"{text} {_SIZE_UNITS[unit]}"
+
+
+def localtime(value: str | None) -> str:
+    """UTC-Zeit aus der Datenbank in der Zeitzone des Containers (Variable TZ)."""
+    if not value:
+        return "–"
+    try:
+        zone = ZoneInfo(os.environ.get("TZ") or "UTC")
+    except Exception:
+        zone = timezone.utc
+    moment = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    return moment.astimezone(zone).strftime("%d.%m.%Y %H:%M")
+
+
+def number(value) -> str:
+    """12345 -> "12.345"."""
+    return f"{int(value or 0):,}".replace(",", ".")
+
+
+templates.env.filters["filesize"] = filesize
+templates.env.filters["localtime"] = localtime
+templates.env.filters["number"] = number
 
 # (Beschriftung, Adresse, Icon) je Rolle. Neue Seiten kommen mit ihren Features dazu.
 NAV = {

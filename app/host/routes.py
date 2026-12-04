@@ -7,11 +7,26 @@ from fastapi.responses import RedirectResponse
 
 from app.auth import require_login
 from app.db import get_db
+from app.host import indexer as indexer_mod
 from app.host import shares as shares_mod
 from app.host.shares import ShareError
-from app.web import flash, render
+from app.web import flash, render, templates
 
 router = APIRouter(tags=["host"], dependencies=[Depends(require_login)], include_in_schema=False)
+
+
+def _scan_context(request: Request, db: sqlite3.Connection) -> dict:
+    indexer = request.app.state.indexer
+    totals = indexer_mod.totals(db)
+    percent = round(totals["hashed"] * 100 / totals["files"]) if totals["files"] else 0
+    return {
+        "progress": indexer.status(),
+        "last": indexer_mod.last_run(db),
+        "totals": totals,
+        "hash_percent": percent,
+        "hash_files": indexer.hash_files,
+        "interval_hours": indexer.interval_hours,
+    }
 
 
 @router.get("/")
@@ -23,12 +38,44 @@ def dashboard(request: Request, db: sqlite3.Connection = Depends(get_db)):
         share_count=len(shares_mod.list_shares(db)),
         data_ok=settings.data_dir.is_dir(),
         data_dir=str(settings.data_dir),
+        **_scan_context(request, db),
     )
+
+
+@router.get("/scan/progress")
+def scan_progress(request: Request, db: sqlite3.Connection = Depends(get_db)):
+    """Nur der Fortschrittskasten. Die Seite holt ihn alle paar Sekunden neu."""
+    return templates.TemplateResponse(
+        request, "host/_scan_progress.html", _scan_context(request, db)
+    )
+
+
+@router.post("/scan/start")
+def scan_start(request: Request, db: sqlite3.Connection = Depends(get_db)):
+    if not shares_mod.list_shares(db):
+        flash(request, "Lege zuerst eine Freigabe an, dann kann gescannt werden.", "error")
+    elif request.app.state.indexer.start():
+        flash(request, "Scan gestartet.")
+    else:
+        flash(request, "Es läuft bereits ein Scan.", "error")
+    return RedirectResponse("/", status_code=303)
+
+
+@router.post("/scan/cancel")
+def scan_cancel(request: Request):
+    request.app.state.indexer.cancel()
+    flash(request, "Scan wird abgebrochen. Bisherige Ergebnisse bleiben erhalten.")
+    return RedirectResponse("/", status_code=303)
 
 
 @router.get("/shares")
 def shares_page(request: Request, db: sqlite3.Connection = Depends(get_db)):
-    return render(request, "host/shares.html", shares=shares_mod.list_shares(db))
+    return render(
+        request,
+        "host/shares.html",
+        shares=shares_mod.list_shares(db),
+        stats=indexer_mod.share_totals(db),
+    )
 
 
 def _browse(request: Request, rel: str, name: str = "", error: str | None = None, status=200):

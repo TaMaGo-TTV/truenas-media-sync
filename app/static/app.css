@@ -122,3 +122,7 @@ input[type="text"], input[type="password"] {
 .center { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .login { width: 100%; max-width: 380px; }
 .login h1 { margin-bottom: .25rem; }
+
+/* Fortschrittsbalken */
+.bar { height: 12px; background: var(--border); border-radius: 6px; overflow: hidden; margin: .5rem 0; }
+.bar > div { height: 100%; background: var(--run); transition: width .4s; }
