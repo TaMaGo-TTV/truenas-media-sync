@@ -45,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             interval_hours=settings.scan_interval_hours,
             watch_changes=settings.watch_changes,
             settle_seconds=settings.watch_settle_seconds,
+            hash_workers=settings.hash_workers,
         )
     app.state.login_limiter = LoginLimiter()
     app.state.api_limiter = LoginLimiter(max_failures=10)  # falsche Tokens

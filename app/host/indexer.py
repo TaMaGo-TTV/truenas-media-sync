@@ -37,6 +37,9 @@ COMMIT_EVERY = 1.0  # Sekunden zwischen Zwischenspeicherungen beim Hashen
 MAX_ERRORS_SHOWN = 5
 PAUSE_AFTER_CANCEL = 600.0  # Sekunden ohne automatische Scans, nachdem der Benutzer abbricht
 DUE_CHECK_EVERY = 60.0  # so oft wird geprüft, ob der Zeitplan einen Scan verlangt
+# Clients bekommen eine Datei erst, wenn sie so lange unverändert ist (sonst wird evtl. noch hochgeladen)
+READY_MIN_AGE_SECONDS = 120
+MAX_HASH_WORKERS = 4
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"  # immer UTC
 
 # Status eines Laufs
@@ -106,6 +109,20 @@ def hash_file(path: Path, cancelled: Callable[[], bool]) -> str | None:
     return digest.hexdigest()
 
 
+def ready_filter(hash_files: bool, now_ns: int | None = None) -> tuple[str, list]:
+    """SQL-Bedingung (Tabelle `f`) für Dateien, die Clients laden dürfen.
+
+    Fertig = seit mindestens READY_MIN_AGE_SECONDS unverändert und, falls Prüfsummen
+    eingeschaltet sind, mit Prüfsumme.
+    """
+    now_ns = time.time_ns() if now_ns is None else now_ns
+    cutoff = now_ns - READY_MIN_AGE_SECONDS * 1_000_000_000
+    sql = "f.mtime_ns <= ?"
+    if hash_files:
+        sql += " AND f.hash IS NOT NULL"
+    return sql, [cutoff]
+
+
 # --- Abfragen für die Oberfläche -----------------------------------------------
 
 def totals(conn: sqlite3.Connection) -> dict:
@@ -159,12 +176,14 @@ class Indexer:
         interval_hours: float = 24.0,
         watch_changes: bool = True,
         settle_seconds: float = 60.0,
+        hash_workers: int = 0,
     ) -> None:
         self.config_dir = config_dir
         self.data_dir = data_dir
         self.hash_files = hash_files
         self.interval_hours = interval_hours
         self.watch_changes = watch_changes
+        self.hash_workers = hash_workers
         self.tracker = ChangeTracker(settle_seconds)
         self.watcher: Watcher | None = None
         self._pause_until = 0.0
@@ -539,9 +558,79 @@ class Indexer:
         stats["new"] += len(new)
         stats["changed"] += len(changed)
 
+    def _device_of(self, share: Share) -> int | None:
+        """Kennung des Datenträgers (Pool), auf dem die Freigabe liegt."""
+        try:
+            return os.stat(self.data_dir / share.path).st_dev
+        except OSError:
+            return None
+
+    def _hash_buckets(self, conn: sqlite3.Connection) -> list[list[int]]:
+        """Freigaben mit offenen Prüfsummen, gruppiert je Datenträger.
+
+        Verschiedene Datenträger lesen sich gegenseitig nicht aus, deshalb können sie
+        gleichzeitig arbeiten. Zwei Arbeiter auf derselben Platte würden sich nur im Weg stehen.
+        """
+        open_ids = {
+            row[0] for row in conn.execute("SELECT DISTINCT share_id FROM files WHERE hash IS NULL")
+        }
+        by_device: dict[int | None, list[int]] = {}
+        for share in shares_mod.list_shares(conn):
+            if share.id in open_ids:
+                by_device.setdefault(self._device_of(share), []).append(share.id)
+        buckets = list(by_device.values())
+        limit = self.hash_workers if self.hash_workers > 0 else MAX_HASH_WORKERS
+        limit = max(1, min(limit, MAX_HASH_WORKERS))
+        if len(buckets) > limit:  # mehr Datenträger als erlaubte Arbeiter: zusammenlegen
+            merged: list[list[int]] = [[] for _ in range(limit)]
+            for index, bucket in enumerate(buckets):
+                merged[index % limit].extend(bucket)
+            buckets = merged
+        if self.hash_workers == 1 and len(buckets) > 1:
+            buckets = [[share_id for bucket in buckets for share_id in bucket]]
+        return buckets
+
     def _hash_phase(self, conn: sqlite3.Connection, stats: dict, errors: list[str]) -> None:
         total = conn.execute("SELECT COUNT(*) FROM files WHERE hash IS NULL").fetchone()[0]
         self._update(phase="hash", share="", current="", hash_done=0, hash_total=total)
+        buckets = self._hash_buckets(conn)
+        skipped = 0
+        if len(buckets) <= 1:
+            skipped = self._hash_worker(conn, buckets[0] if buckets else [], stats)
+        else:
+            results: list[int] = []
+
+            def work(share_ids: list[int]) -> None:
+                worker_conn = connect(self.config_dir)
+                try:
+                    results.append(self._hash_worker(worker_conn, share_ids, stats))
+                except Exception as exc:
+                    log.exception("Prüfsummen-Arbeiter fehlgeschlagen")
+                    errors.append(f"Prüfsummen: unerwarteter Fehler: {exc}")
+                finally:
+                    worker_conn.close()
+
+            threads = [
+                threading.Thread(target=work, args=(ids,), name=f"hash-{i}", daemon=True)
+                for i, ids in enumerate(buckets)
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            skipped = sum(results)
+        if skipped:
+            errors.append(
+                f"{skipped} Dateien konnten nicht geprüft werden (fehlend, nicht lesbar oder "
+                "währenddessen geändert). Sie kommen beim nächsten Scan erneut dran."
+            )
+
+    def _hash_worker(self, conn: sqlite3.Connection, share_ids: list[int], stats: dict) -> int:
+        """Berechnet die offenen Prüfsummen der angegebenen Freigaben. Gibt die Zahl der
+        übersprungenen Dateien zurück."""
+        if not share_ids:
+            return 0
+        marks = ",".join("?" * len(share_ids))
         last_id = 0
         last_commit = time.monotonic()
         skipped = 0
@@ -549,8 +638,9 @@ class Indexer:
             rows = conn.execute(
                 "SELECT f.id, f.path, f.size, f.mtime_ns, s.path AS share_path "
                 "FROM files f JOIN shares s ON s.id = f.share_id "
-                "WHERE f.hash IS NULL AND f.id > ? ORDER BY f.id LIMIT 200",
-                (last_id,),
+                f"WHERE f.hash IS NULL AND f.id > ? AND f.share_id IN ({marks}) "
+                "ORDER BY f.id LIMIT 200",
+                (last_id, *share_ids),
             ).fetchall()
             if not rows:
                 break
@@ -568,16 +658,13 @@ class Indexer:
                         skipped += 1
                     continue
                 conn.execute("UPDATE files SET hash = ? WHERE id = ?", (digest, row["id"]))
-                stats["hashed"] += 1
+                with self._lock:
+                    stats["hashed"] += 1
                 if time.monotonic() - last_commit >= COMMIT_EVERY:
                     conn.commit()
                     last_commit = time.monotonic()
         conn.commit()
-        if skipped:
-            errors.append(
-                f"{skipped} Dateien konnten nicht geprüft werden (fehlend, nicht lesbar oder "
-                "währenddessen geändert). Sie kommen beim nächsten Scan erneut dran."
-            )
+        return skipped
 
     def _interrupted(self) -> bool:
         """Abbruch gewünscht, oder neue Dateien warten darauf, erfasst zu werden?"""

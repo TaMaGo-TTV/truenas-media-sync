@@ -1,13 +1,23 @@
 """API für Clients. Anmeldung mit dem Token im Header „Authorization: Bearer <Token>“."""
 
+import os
 import sqlite3
+import stat
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.db import get_db
 from app.host import clients as clients_mod
+from app.host import shares as shares_mod
 from app.host.clients import Client
+from app.host.indexer import ready_filter
+from app.host.shares import Share, ShareError
+
+HASH_ALGORITHM = "xxh3-64"
+DEFAULT_PAGE = 5000
+MAX_PAGE = 20000
 
 router = APIRouter(prefix="/api", tags=["api"])
 bearer = HTTPBearer(auto_error=False)
@@ -43,3 +53,123 @@ def me(client: Client = Depends(current_client), db: sqlite3.Connection = Depend
         "client": client.name,
         "shares": [{"id": s.id, "name": s.name} for s in clients_mod.shares_of(db, client.id)],
     }
+
+
+def _allowed_share(db: sqlite3.Connection, client: Client, share_id: int) -> Share:
+    for share in clients_mod.shares_of(db, client.id):
+        if share.id == share_id:
+            return share
+    # Gleiche Antwort für „gibt es nicht“ und „darfst du nicht“: nichts verraten.
+    raise HTTPException(404, "Freigabe nicht gefunden.")
+
+
+@router.get("/manifest")
+def manifest(
+    request: Request,
+    share: int | None = None,
+    after: int = 0,
+    limit: int = DEFAULT_PAGE,
+    client: Client = Depends(current_client),
+    db: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Ohne `share`: die erlaubten Freigaben mit Zahlen.
+    Mit `share`: die Dateiliste dieser Freigabe, seitenweise (`after` = letzte Datei-Nummer der
+    vorigen Seite, `next` in der Antwort). Nur Dateien, die fertig zum Laden sind."""
+    indexer = request.app.state.indexer
+    ready_sql, ready_params = ready_filter(indexer.hash_files)
+
+    if share is None:
+        shares = []
+        for s in clients_mod.shares_of(db, client.id):
+            row = db.execute(
+                "SELECT COUNT(*) AS indexed, "
+                f"COALESCE(SUM(CASE WHEN {ready_sql} THEN 1 ELSE 0 END), 0) AS ready, "
+                f"COALESCE(SUM(CASE WHEN {ready_sql} THEN f.size ELSE 0 END), 0) AS bytes "
+                "FROM files f WHERE f.share_id = ?",
+                [*ready_params, *ready_params, s.id],
+            ).fetchone()
+            shares.append(
+                {
+                    "id": s.id,
+                    "name": s.name,
+                    "files": row["ready"],
+                    "bytes": row["bytes"],
+                    "pending": row["indexed"] - row["ready"],  # noch nicht fertig, kommt später
+                }
+            )
+        return {
+            "client": client.name,
+            "hash_algorithm": HASH_ALGORITHM if indexer.hash_files else None,
+            "scanning": indexer.status().running,
+            "shares": shares,
+        }
+
+    chosen = _allowed_share(db, client, share)
+    limit = max(1, min(limit, MAX_PAGE))
+    rows = db.execute(
+        "SELECT f.id, f.path, f.size, f.mtime_ns, f.hash FROM files f "
+        f"WHERE f.share_id = ? AND f.id > ? AND {ready_sql} ORDER BY f.id LIMIT ?",
+        [chosen.id, max(after, 0), *ready_params, limit + 1],
+    ).fetchall()
+    more = len(rows) > limit
+    rows = rows[:limit]
+    return {
+        "share": {"id": chosen.id, "name": chosen.name},
+        "hash_algorithm": HASH_ALGORITHM if indexer.hash_files else None,
+        "files": [
+            {"id": r["id"], "path": r["path"], "size": r["size"], "mtime_ns": r["mtime_ns"], "hash": r["hash"]}
+            for r in rows
+        ],
+        "next": rows[-1]["id"] if more and rows else None,
+    }
+
+
+@router.api_route("/file", methods=["GET", "HEAD"])
+def download(
+    request: Request,
+    share: int,
+    path: str,
+    client: Client = Depends(current_client),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    """Eine Datei laden. Unterstützt HTTP-Range, ein abgebrochener Download lässt sich fortsetzen."""
+    chosen = _allowed_share(db, client, share)
+    indexer = request.app.state.indexer
+    try:
+        rel = shares_mod.normalize_path(path)
+    except ShareError:
+        raise HTTPException(400, "Ungültiger Pfad.") from None
+    if not rel:
+        raise HTTPException(400, "Ungültiger Pfad.")
+
+    ready_sql, ready_params = ready_filter(indexer.hash_files)
+    row = db.execute(
+        f"SELECT f.* FROM files f WHERE f.share_id = ? AND f.path = ? AND {ready_sql}",
+        [chosen.id, rel, *ready_params],
+    ).fetchone()
+    if row is None:
+        # Nur Dateien aus dem Index werden herausgegeben, sonst nichts.
+        raise HTTPException(404, "Datei nicht gefunden oder noch nicht bereit.")
+
+    try:
+        root = shares_mod.resolve_dir(request.app.state.settings.data_dir, chosen.path)
+    except ShareError:
+        raise HTTPException(503, "Die Freigabe ist auf dem Host gerade nicht erreichbar.") from None
+    full = root / rel
+    try:
+        info = os.lstat(full)
+        inside = full.resolve().is_relative_to(root)
+    except OSError:
+        raise HTTPException(404, "Datei nicht gefunden.") from None
+    if not stat.S_ISREG(info.st_mode) or not inside:
+        raise HTTPException(404, "Datei nicht gefunden.")
+    if (info.st_size, info.st_mtime_ns) != (row["size"], row["mtime_ns"]):
+        raise HTTPException(409, "Die Datei wurde seit dem letzten Scan geändert. Bitte später erneut versuchen.")
+
+    headers = {"X-File-Mtime-Ns": str(row["mtime_ns"]), "Cache-Control": "no-store"}
+    if row["hash"]:
+        headers["X-File-Hash"] = row["hash"]
+        headers["X-File-Hash-Algorithm"] = HASH_ALGORITHM
+    return FileResponse(
+        full, media_type="application/octet-stream", stat_result=info, headers=headers
+    )
