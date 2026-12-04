@@ -208,7 +208,8 @@ docker-compose.yml # Beispiel-Stack für Portainer
   Token). Client „Einstellungen → Geschwindigkeitstest“ misst (1) den Weg ohne Festplatte und (2) ein Stück einer
   echten Datei an zufälliger Stelle (der Zwischenspeicher soll das Ergebnis nicht verfälschen), je höchstens 8 s,
   und erklärt die Zahlen. Rate wird ab dem ersten Byte gerechnet. Die Festplatte gilt nur als Bremse, wenn sie
-  langsamer als der Weg UND unter 30 MB/s ist
+  langsamer als der Weg UND unter 30 MB/s ist. Dritte Messung: 4 gleichzeitige Verbindungen (Raten addiert); ab
+  Faktor 1,4 gegenüber einer Verbindung lohnen sich mehrere gleichzeitige Downloads (noch nicht gebaut)
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
