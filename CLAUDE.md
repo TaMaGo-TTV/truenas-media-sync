@@ -108,7 +108,9 @@ app/
   client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
                    #         connection.py (Host-Adresse/Token speichern, Verbindung testen),
                    #         hostapi.py (Abfragen beim Host), browse_routes.py + selection.py (Durchsuchen,
-                   #         Auswahl), rules_routes.py + rules.py (Regeln, Filter), plan.py (Vorschau)
+                   #         Auswahl), rules_routes.py + rules.py (Regeln, Filter), plan.py (Vorschau),
+                   #         sync.py (Sync-Engine), syncstore.py (Sync-Zustand/Protokoll), sync_routes.py
+                   #         (Start/Abbruch/Fortschritt, Aktivität, Zeitplan), kv.py (Einstellungen)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
 tests/             # pytest-Tests
@@ -131,6 +133,7 @@ docker-compose.yml # Beispiel-Stack für Portainer
 | `WATCH_CHANGES` | Host: `1` (Standard) scannt automatisch, wenn neue/geänderte Dateien erkannt werden, `0` = aus |
 | `WATCH_SETTLE_SECONDS` | Host: so viele Sekunden Ruhe nach der letzten Änderung, bevor gescannt wird (Standard `60`) |
 | `HASH_WORKERS` | Host: Prüfsummen parallel. `0` (Standard) = ein Arbeiter je Datenträger/Pool, `1` = nacheinander, `N` = höchstens N (max. 4) |
+| `MIN_FREE_GB` | Client: so viel Platz (GB) muss auf dem Ziel nach einem Download noch frei bleiben (Standard `1`) |
 | `TZ` | Zeitzone für Anzeigen, z. B. `Europe/Berlin` |
 
 ## 8. Stand der Umsetzung
@@ -174,13 +177,26 @@ docker-compose.yml # Beispiel-Stack für Portainer
   auf Datei- oder Ordnernamen, mit „/“ auf den Pfad ab der Freigabe; Groß-/Kleinschreibung egal. „Vorschau
   berechnen“ holt die Dateilisten vom Host und zeigt, was geladen würde (ohne etwas zu laden). Dieselben
   Bausteine (hostapi, selection, rules.Filter) nutzt später die Sync-Engine
+- Sync-Engine (Client): fertig. Plan (Dateilisten vom Host + Auswahl + Regeln gegen den lokalen Stand),
+  dann Laden Datei für Datei. Ziel: `<DATA_DIR>/<optionaler Unterordner>/<Freigabename>/<Pfad>`.
+  Download in `<Name>.part`, danach Größe und Prüfsumme (xxh3-64, falls der Host eine hat) prüfen, erst dann
+  umbenennen und die Änderungszeit des Hosts setzen. Fortsetzen per HTTP-Range, aber nur wenn das
+  .part-Stück zur selben Version gehört (Tabelle `downloads`); sonst von vorn. Pro Datei 3 Wiederholungen
+  mit Pause; 3 gescheiterte Dateien in Folge, ungültiger Token oder voller Speicher beenden den Lauf.
+  Bei falscher Prüfsumme einmal neu laden. Dem Host wird nicht vertraut: Pfade mit „..“, absolute,
+  Rückwärtsstriche, NUL, Namen auf „.part“ und alles, was über Verknüpfungen aus dem Ziel herausführt,
+  werden abgelehnt. Vorhandene lokale Dateien ohne Eintrag werden nur übernommen, wenn sie gleich sind, sonst
+  bleiben sie unangetastet (Konflikt im Protokoll); gelöschte oder abgeschnittene lokale Dateien werden neu
+  geladen. Löschungen auf dem Host werden NICHT nachgezogen (kommt in Stufe 0.2). Zeitplan: Intervall in den
+  Einstellungen, der erste Sync ist immer manuell, nach Neustart wird ein unterbrochener Sync fortgesetzt.
+  Pull-vorgezogen aus Stufe 0.4: Prüfsummen-Kontrolle nach dem Download
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- Nächste Schritte laut Bauplan: Sync-Engine (Zielordner, Download in .part-Dateien, Fortsetzen, Zeitplan,
-  Aktivität), VPN-Anbindung (Tailscale)
+- MVP-Funktionen (Version 0.1) sind damit komplett. Nächste Schritte: VPN-Anbindung (Tailscale), danach
+  Stufe 0.2 (Bandbreitenlimit, Zeitfenster, Verhalten bei auf dem Host gelöschten Dateien)
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`

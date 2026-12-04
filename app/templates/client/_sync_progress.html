@@ -1,0 +1,47 @@
+{# Fortschrittskasten des Syncs. data-running sagt dem Skript, ob weiter nachgefragt werden soll. #}
+<div data-running="{{ '1' if progress.running else '0' }}">
+{% if progress.running %}
+  <div class="value">
+    <span class="dot dot-run"></span>
+    {% if progress.cancelling %}Wird abgebrochen …
+    {% elif progress.phase == "plan" %}Dateilisten werden verglichen
+    {% else %}Dateien werden geladen{% endif %}
+  </div>
+  {% if progress.reason and progress.reason != "manuell" %}<p class="muted">{{ progress.reason }}</p>{% endif %}
+  {% if progress.phase == "plan" %}
+  <p class="muted">{{ progress.checked_files|dateien }} geprüft</p>
+  {% else %}
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress.percent }}"><div style="width: {{ progress.percent }}%"></div></div>
+  <p class="muted">
+    {{ progress.done_files|number }} von {{ progress.planned_files|dateien }} · {{ progress.done_bytes|filesize }} von {{ progress.planned_bytes|filesize }} · {{ progress.percent }} %
+    {% if progress.speed > 1 %}<br>{{ progress.speed|int|filesize }}/s{% if progress.eta_seconds %} · noch etwa {{ progress.eta_seconds|duration }}{% endif %}{% endif %}
+  </p>
+  {% if progress.current %}
+  <p class="muted path">{{ progress.current }}
+    {% if progress.current_size %}<br>{{ progress.current_done|filesize }} von {{ progress.current_size|filesize }}{% endif %}</p>
+  {% endif %}
+  {% if progress.failed_files %}<p class="state-bad">{{ progress.failed_files|number }} fehlgeschlagen</p>{% endif %}
+  {% endif %}
+{% elif last_run %}
+  <div class="value">
+    {% if last_run.status == "ok" %}<span class="dot dot-ok"></span> Alles aktuell
+    {% elif last_run.status == "fehler" %}<span class="dot dot-error"></span> Sync mit Fehlern beendet
+    {% elif last_run.status == "abgebrochen" %}<span class="dot dot-wait"></span> Sync abgebrochen
+    {% else %}<span class="dot dot-wait"></span> Sync unterbrochen (Neustart){% endif %}
+  </div>
+  <p class="muted">
+    Gestartet am {{ last_run.started_at|localtime }}{% if last_run.reason %} ({{ last_run.reason }}){% endif %}<br>
+    {{ last_run.downloaded_files|dateien }} geladen ({{ last_run.downloaded_bytes|filesize }})
+    {% if last_run.adopted_files %} · {{ last_run.adopted_files|number }} übernommen{% endif %}
+    {% if last_run.conflicts %} · {{ last_run.conflicts|number }} Konflikt{{ "e" if last_run.conflicts != 1 }}{% endif %}
+    {% if last_run.skipped_files %} · {{ last_run.skipped_files|number }} übersprungen{% endif %}
+    {% if last_run.failed_files %} · <span class="state-bad">{{ last_run.failed_files|number }} fehlgeschlagen</span>{% endif %}
+  </p>
+  {% if last_run.error %}<div class="notice notice-error">{{ last_run.error }}</div>{% endif %}
+  {% if last_run.status in ("abgebrochen", "unterbrochen") %}<p class="muted">Beim nächsten Sync geht es dort weiter, wo es aufgehört hat.</p>{% endif %}
+  {% if next_run %}<p class="muted">Nächster automatischer Sync: {{ next_run|localtime }}</p>{% endif %}
+{% else %}
+  <div class="value"><span class="dot dot-wait"></span> Noch nie synchronisiert</div>
+  <p class="muted">Wähle unter „Durchsuchen“ Ordner aus und klicke dann auf „Jetzt synchronisieren“. Der erste Sync ist immer manuell.</p>
+{% endif %}
+</div>

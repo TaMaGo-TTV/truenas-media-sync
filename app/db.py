@@ -77,6 +77,57 @@ CREATE TABLE IF NOT EXISTS client_settings (
     value TEXT NOT NULL
 );
 
+-- Client: was schon lokal geladen wurde (Stand des Hosts zum Zeitpunkt des Ladens).
+CREATE TABLE IF NOT EXISTS local_files (
+    share_id  INTEGER NOT NULL,
+    path      TEXT NOT NULL,
+    size      INTEGER NOT NULL,
+    mtime_ns  INTEGER NOT NULL,
+    hash      TEXT,
+    synced_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (share_id, path)
+);
+
+-- Client: Downloads, die laufen oder unterbrochen wurden. Damit weiß der Client, zu welcher
+-- Version der Datei ein vorhandenes .part-Stück gehört (nur dann wird fortgesetzt).
+CREATE TABLE IF NOT EXISTS downloads (
+    share_id INTEGER NOT NULL,
+    path     TEXT NOT NULL,
+    size     INTEGER NOT NULL,
+    mtime_ns INTEGER NOT NULL,
+    hash     TEXT,
+    PRIMARY KEY (share_id, path)
+);
+
+-- Client: Sync-Läufe und ihr Protokoll (Aktivität).
+CREATE TABLE IF NOT EXISTS sync_runs (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at       TEXT NOT NULL,
+    finished_at      TEXT,
+    status           TEXT NOT NULL,
+    reason           TEXT,
+    planned_files    INTEGER NOT NULL DEFAULT 0,
+    planned_bytes    INTEGER NOT NULL DEFAULT 0,
+    downloaded_files INTEGER NOT NULL DEFAULT 0,
+    downloaded_bytes INTEGER NOT NULL DEFAULT 0,
+    adopted_files    INTEGER NOT NULL DEFAULT 0,
+    conflicts        INTEGER NOT NULL DEFAULT 0,
+    skipped_files    INTEGER NOT NULL DEFAULT 0,
+    failed_files     INTEGER NOT NULL DEFAULT 0,
+    error            TEXT
+);
+CREATE TABLE IF NOT EXISTS sync_events (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id  INTEGER NOT NULL,
+    at      TEXT NOT NULL DEFAULT (datetime('now')),
+    level   TEXT NOT NULL,
+    kind    TEXT NOT NULL,
+    path    TEXT,
+    message TEXT,
+    bytes   INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_sync_events_run ON sync_events (run_id);
+
 -- Index der Dateien in den Freigaben (Pfad relativ zur Freigabe).
 -- hash = NULL heißt: Prüfsumme noch nicht berechnet oder Datei seit dem letzten Mal geändert.
 CREATE TABLE IF NOT EXISTS files (
@@ -117,6 +168,9 @@ def connect(config_dir: Path) -> sqlite3.Connection:
     # WAL: Die Oberfläche kann lesen, während der Indexer im Hintergrund schreibt.
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA busy_timeout = 30000")
+    # Im WAL-Modus ist NORMAL sicher gegen Beschädigung (bei einem Stromausfall kann höchstens der
+    # allerletzte Schritt fehlen) und deutlich schneller, weil nicht jedes Speichern auf die Platte wartet.
+    conn.execute("PRAGMA synchronous = NORMAL")
     conn.executescript(SCHEMA)
     _migrate(conn)
     return conn

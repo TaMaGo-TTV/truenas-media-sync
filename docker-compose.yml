@@ -30,6 +30,7 @@ services:
       ROLE: client
       TZ: Europe/Berlin
       ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
+      # MIN_FREE_GB: 1            # so viel Platz muss auf dem Ziel nach einem Download frei bleiben
     ports:
       - "8081:8000"
     volumes:

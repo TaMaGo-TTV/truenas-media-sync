@@ -17,6 +17,9 @@ import sqlite3
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 
+from app.client.kv import get_setting as _get_setting
+from app.client.kv import set_setting as _set_setting
+
 MAX_PATTERN = 200
 MAX_TYPES = 50
 KINDS = {"include": "Einschließen", "exclude": "Ausschließen"}
@@ -127,22 +130,6 @@ def delete_rule(conn: sqlite3.Connection, rule_id: int) -> bool:
     cur = conn.execute("DELETE FROM rules WHERE id = ?", (rule_id,))
     conn.commit()
     return cur.rowcount > 0
-
-
-def _get_setting(conn: sqlite3.Connection, key: str) -> str | None:
-    row = conn.execute("SELECT value FROM client_settings WHERE key = ?", (key,)).fetchone()
-    return row["value"] if row else None
-
-
-def _set_setting(conn: sqlite3.Connection, key: str, value: str | None) -> None:
-    if value is None:
-        conn.execute("DELETE FROM client_settings WHERE key = ?", (key,))
-    else:
-        conn.execute(
-            "INSERT INTO client_settings (key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (key, value),
-        )
 
 
 def get_types(conn: sqlite3.Connection) -> list[str]:

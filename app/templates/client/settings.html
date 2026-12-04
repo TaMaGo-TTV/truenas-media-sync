@@ -29,6 +29,22 @@
   <button class="btn btn-primary btn-wide" type="submit">Speichern und testen</button>
 </form>
 
+<h2>Zeitplan und Ziel</h2>
+<form method="post" action="/settings/sync" class="card">
+  <label for="interval">Automatisch synchronisieren</label>
+  <select id="interval" name="interval">
+    {% for hours, label in intervals %}<option value="{{ hours }}" {% if hours == interval_hours %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <p class="muted">Der erste Sync ist immer manuell. Danach läuft er im gewählten Abstand von selbst.</p>
+
+  <label for="subdir">Unterordner im Zielordner (optional)</label>
+  <input id="subdir" name="subdir" type="text" value="{{ subdir }}" placeholder="z. B. Medien" autocapitalize="none" autocomplete="off" spellcheck="false">
+  <p class="muted">Geladen wird nach <span class="path">{{ target.path }}</span>, darunter ein Ordner je Freigabe.
+    {% if target.free is not none %}Frei: {{ target.free|filesize }}.{% endif %}
+    Der Zielordner ist der Ordner, den du im Stack als <span class="path">/data</span> eingebunden hast.</p>
+  <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
+</form>
+
 {% if connection %}
 <div class="actions">
   <form method="post" action="/settings/connection/test">
