@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from app import netutil
 from app.db import get_db
 from app.host import clients as clients_mod
 from app.host import shares as shares_mod
@@ -33,7 +34,7 @@ def current_client(
     db: sqlite3.Connection = Depends(get_db),
 ) -> Client:
     limiter = request.app.state.api_limiter
-    ip = request.client.host if request.client else "unbekannt"
+    ip = netutil.client_ip(request)
     if limiter.is_locked(ip):
         raise HTTPException(429, "Zu viele Fehlversuche. Bitte kurz warten.", headers={"Retry-After": "60"})
 

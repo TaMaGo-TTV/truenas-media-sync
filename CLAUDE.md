@@ -97,6 +97,8 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 ```
 app/
   entrypoint.py    # Start im Container: wechselt bei PUID/PGID den Benutzer, startet dann die App
+  netutil.py       # Herkunft einer Anfrage: echte Adresse hinter dem Proxy, „Heimnetz oder Internet?“,
+                   #                  Schutz „Oberfläche nur aus Heimnetz/VPN“
   main.py          # FastAPI-App, bindet je nach ROLE die passenden Router ein
   config.py        # Einstellungen aus Umgebungsvariablen
   auth.py          # Login (Admin-Passwort), Login-Bremse, Cookie-Schlüssel
@@ -115,6 +117,7 @@ app/
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
 docs/vpn/          # VPN (Tailscale): Stack-Vorlagen für Host und Client, Zugriffsregeln, Anleitung
+docs/nginx/        # Direkte HTTPS-Verbindung über Nginx Proxy Manager (ohne VPN)
 tests/             # pytest-Tests
 Dockerfile
 docker-compose.yml # Beispiel-Stack für Portainer
@@ -138,6 +141,7 @@ docker-compose.yml # Beispiel-Stack für Portainer
 | `MIN_FREE_GB` | Client: so viel Platz (GB) muss auf dem Ziel nach einem Download noch frei bleiben (Standard `1`) |
 | `PUBLIC_URL` | Host: Adresse, unter der Clients den Host erreichen (z. B. `http://100.x.y.z:8088`). Wird beim neuen Token angezeigt |
 | `PUID` / `PGID` | Beide Rollen: Benutzer-/Gruppennummer, unter der die App läuft (PGID fehlt = PUID). Ohne PUID läuft sie als root. Übergeben wird nur der Konfigurationsordner, nie `/data`; der Benutzer braucht dort die Rechte (Host: lesen, Client: schreiben). Gilt NICHT für den Tailscale-Container |
+| `UI_ALLOW_PUBLIC` | `1` erlaubt die Weboberfläche auch aus dem Internet. Standard `0`: aus dem Internet nur `/api/…`, Oberfläche nur aus Heimnetz/VPN/lokal |
 | `UMASK` | optional, z. B. `002`: neue Dateien sind für die Gruppe beschreibbar |
 | `TZ` | Zeitzone für Anzeigen, z. B. `Europe/Berlin` |
 
@@ -210,6 +214,12 @@ docker-compose.yml # Beispiel-Stack für Portainer
   und erklärt die Zahlen. Rate wird ab dem ersten Byte gerechnet. Die Festplatte gilt nur als Bremse, wenn sie
   langsamer als der Weg UND unter 30 MB/s ist. Dritte Messung: 4 gleichzeitige Verbindungen (Raten addiert); ab
   Faktor 1,4 gegenüber einer Verbindung lohnen sich mehrere gleichzeitige Downloads (noch nicht gebaut)
+- Direkte Verbindung über Nginx Proxy Manager (`docs/nginx/`): HTTPS mit Token, ohne VPN. Schutz in `netutil.py`:
+  Die echte Adresse des Anrufers ist der LETZTE Eintrag von `X-Forwarded-For` (vom Proxy angehängt, nicht
+  fälschbar); Proxy-Header ohne `X-Forwarded-For` zählen als Internet. Aus dem Internet ist nur `/api/…` erreichbar
+  (alles andere: 404, nicht einmal eine Sitzung). „Privat“ ist eine feste Liste (10/8, 172.16/12, 192.168/16, 127/8,
+  169.254/16, Tailscale 100.64/10, ::1, fe80::/10, fc00::/7), nicht Pythons `is_private` (das zählt auch Test- und
+  reservierte Bereiche). Login- und Token-Sperre laufen je echter Anrufer-Adresse
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

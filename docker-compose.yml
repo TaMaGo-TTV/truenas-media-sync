@@ -12,6 +12,7 @@ services:
       TZ: Europe/Berlin
       ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
       # PUID: 568                 # App läuft unter diesem Benutzer (sonst root); PGID: Gruppe
+      # PUBLIC_URL: "https://sync.deinedomain.de"   # Adresse für Clients, wird beim neuen Token angezeigt
       # SCAN_INTERVAL_HOURS: 24   # automatischer Scan alle X Stunden (0 = nur manuell)
       # HASH_FILES: 1             # 0 = nur Dateiliste, keine Prüfsummen
       # HASH_WORKERS: 0           # 0 = je Pool ein Arbeiter (schneller), 1 = nacheinander
