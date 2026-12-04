@@ -113,6 +113,7 @@ app/
                    #         (Start/Abbruch/Fortschritt, Aktivität, Zeitplan), kv.py (Einstellungen)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
+docs/vpn/          # VPN (Tailscale): Stack-Vorlagen für Host und Client, Zugriffsregeln, Anleitung
 tests/             # pytest-Tests
 Dockerfile
 docker-compose.yml # Beispiel-Stack für Portainer
@@ -134,6 +135,7 @@ docker-compose.yml # Beispiel-Stack für Portainer
 | `WATCH_SETTLE_SECONDS` | Host: so viele Sekunden Ruhe nach der letzten Änderung, bevor gescannt wird (Standard `60`) |
 | `HASH_WORKERS` | Host: Prüfsummen parallel. `0` (Standard) = ein Arbeiter je Datenträger/Pool, `1` = nacheinander, `N` = höchstens N (max. 4) |
 | `MIN_FREE_GB` | Client: so viel Platz (GB) muss auf dem Ziel nach einem Download noch frei bleiben (Standard `1`) |
+| `PUBLIC_URL` | Host: Adresse, unter der Clients den Host erreichen (z. B. `http://100.x.y.z:8088`). Wird beim neuen Token angezeigt |
 | `TZ` | Zeitzone für Anzeigen, z. B. `Europe/Berlin` |
 
 ## 8. Stand der Umsetzung
@@ -190,13 +192,21 @@ docker-compose.yml # Beispiel-Stack für Portainer
   geladen. Löschungen auf dem Host werden NICHT nachgezogen (kommt in Stufe 0.2). Zeitplan: Intervall in den
   Einstellungen, der erste Sync ist immer manuell, nach Neustart wird ein unterbrochener Sync fortgesetzt.
   Pull-vorgezogen aus Stufe 0.4: Prüfsummen-Kontrolle nach dem Download
+- VPN (Tailscale): Die App selbst bleibt VPN-neutral. Der Client kann seine Anfragen über einen optionalen
+  Proxy (`socks5://…`, Feld in den Einstellungen, Spalte `host_connections.proxy`) schicken; Namen löst der Proxy
+  auf (wie Tailscale es tut). Fehlermeldungen unterscheiden „Proxy nicht erreichbar“ und „Proxy erreicht den Host
+  nicht“. Vorlagen in `docs/vpn/`: Tailscale-Container im Userspace-Modus, kein /dev/net/tun und keine Rechte
+  nötig (am Jail ändert sich nichts). Host: Tailscale reicht Port 8088 aus dem VPN an die App weiter
+  (`TS_SERVE_CONFIG`, TCP-Weiterleitung). Client: `TS_SOCKS5_SERVER`. Zugriffsregeln: Tag `mediasync-client`
+  darf nur `mediasync-host:8088`. Mit Tests geprüft: der Proxy-Weg (echter SOCKS5-Testserver), die Vorlagen
+  (gültig, Ports passen). NICHT geprüft: Tailscale selbst (Container-Variablen, TCP-Weiterleitung, Namen im VPN)
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- MVP-Funktionen (Version 0.1) sind damit komplett. Nächste Schritte: VPN-Anbindung (Tailscale), danach
-  Stufe 0.2 (Bandbreitenlimit, Zeitfenster, Verhalten bei auf dem Host gelöschten Dateien)
+- MVP-Funktionen (Version 0.1) sind komplett, das VPN ist eingerichtet, sobald der Test mit Tailscale bestanden ist.
+  Danach Stufe 0.2 (Bandbreitenlimit, Zeitfenster, Verhalten bei auf dem Host gelöschten Dateien)
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`

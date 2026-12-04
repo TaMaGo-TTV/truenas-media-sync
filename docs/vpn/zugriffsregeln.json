@@ -1,0 +1,14 @@
+{
+  // Zugriffsregeln für Tailscale (Admin-Konsole -> "Access controls").
+  // Sie ersetzen die Standardregel "jeder darf alles" durch:
+  //   - deine eigenen Geräte dürfen weiterhin alles,
+  //   - der Sync-Client darf NUR den Sync-Host erreichen, nur auf Port 8088.
+  "tagOwners": {
+    "tag:mediasync-host":   ["autogroup:admin"],
+    "tag:mediasync-client": ["autogroup:admin"]
+  },
+  "acls": [
+    {"action": "accept", "src": ["autogroup:member"], "dst": ["*:*"]},
+    {"action": "accept", "src": ["tag:mediasync-client"], "dst": ["tag:mediasync-host:8088"]}
+  ]
+}

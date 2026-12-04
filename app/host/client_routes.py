@@ -28,7 +28,8 @@ def _token_page(request: Request, client, token: str, created: bool):
         client=client,
         token=token,
         created=created,
-        host_url=str(request.base_url).rstrip("/"),
+        host_url=request.app.state.settings.public_url or str(request.base_url).rstrip("/"),
+        host_url_configured=bool(request.app.state.settings.public_url),
     )
 
 

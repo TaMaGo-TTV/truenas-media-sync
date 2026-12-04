@@ -16,9 +16,16 @@
 </div>
 
 <div class="card">
+  {% if host_url_configured %}
+  <div class="label">Adresse dieses Hosts für den Client</div>
+  <div class="value path">{{ host_url }}</div>
+  <p class="muted">Diese Adresse trägt der Client unter „Einstellungen“ ein.</p>
+  {% else %}
   <div class="label">Adresse dieses Hosts (so, wie du ihn gerade aufgerufen hast)</div>
   <div class="value path">{{ host_url }}</div>
-  <p class="muted">Der Client erreicht den Host über das VPN unter dessen VPN-Adresse. Die Adresse im Heimnetz gilt nur zu Hause.</p>
+  <p class="muted">Ein Client außerhalb deines Heimnetzes erreicht den Host über das VPN unter dessen VPN-Adresse, nicht unter dieser.
+    Mit der Variable <code>PUBLIC_URL</code> im Stack kannst du hier die richtige Adresse anzeigen lassen.</p>
+  {% endif %}
 </div>
 
 <p><a class="btn" href="/clients/{{ client.id }}">Fertig, zum Client</a></p>

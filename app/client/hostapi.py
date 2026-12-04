@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 import httpx
 
-from app.client.connection import TIMEOUT, USER_AGENT, Connection, describe_error
+from app.client.connection import TIMEOUT, Connection, describe_error, make_client
 
 PAGE = 5000
 CHUNK_SIZE = 1024 * 1024  # so viel wird beim Laden auf einmal geschrieben
@@ -19,12 +19,18 @@ class HostError(Exception):
 
 class HostClient:
     def __init__(self, connection: Connection, transport: httpx.BaseTransport | None = None) -> None:
-        self._http = httpx.Client(
-            base_url=connection.url,
+        self._proxy = connection.proxy
+        self._http = make_client(
+            connection.url,
+            connection.proxy,
+            transport,
             timeout=TIMEOUT,
-            transport=transport,
-            headers={"User-Agent": USER_AGENT, "Authorization": f"Bearer {connection.token}"},
+            headers={"User-Agent": "media-sync-client", "Authorization": f"Bearer {connection.token}"},
         )
+
+    @property
+    def proxy(self) -> str | None:
+        return self._proxy
 
     def __enter__(self) -> "HostClient":
         return self
@@ -36,7 +42,7 @@ class HostClient:
         try:
             response = self._http.get(path, params=params)
         except httpx.HTTPError as exc:
-            raise HostError(describe_error(exc)) from exc
+            raise HostError(describe_error(exc, self._proxy)) from exc
         if response.status_code == 401:
             raise HostError("Der Host lehnt den Token ab (falsch oder widerrufen). Bitte in den Einstellungen prüfen.")
         if response.status_code == 404:

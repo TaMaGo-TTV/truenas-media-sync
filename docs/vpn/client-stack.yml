@@ -1,0 +1,35 @@
+# Client-Stack MIT Tailscale (VPN). Für den Server, der die Daten holt (z. B. beim anderen).
+# Platzhalter mit "HIER" ersetzen und die Pfade an den jeweiligen Server anpassen.
+#
+# Der Client erreicht den Host über den Tailscale-Container. In den Einstellungen der Client-App
+# trägst du ein:  Adresse = http://100.X.Y.Z:8088 (VPN-Adresse des Hosts)
+#                 Proxy   = socks5://tailscale:1055
+
+services:
+  client:
+    image: ghcr.io/tamago-ttv/truenas-media-sync:latest
+    container_name: media-sync-client
+    restart: unless-stopped
+    environment:
+      ROLE: client
+      TZ: Europe/Berlin
+      ADMIN_PASSWORD: dein-client-passwort
+    ports:
+      - "8089:8000"
+    volumes:
+      - /mnt/data/media-sync-client:/config
+      - /mnt/data/media-sync-client-ziel:/data   # hierhin wird geladen (nicht :ro!)
+
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: media-sync-client-tailscale
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: "tskey-auth-HIER-DEN-SCHLUESSEL-FUER-DEN-CLIENT-EINTRAGEN"
+      TS_HOSTNAME: media-sync-client
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SOCKS5_SERVER: "0.0.0.0:1055"   # nur im Stack erreichbar, nicht nach außen veröffentlicht
+      TS_EXTRA_ARGS: "--advertise-tags=tag:mediasync-client"
+    volumes:
+      - /mnt/data/media-sync-client-tailscale:/var/lib/tailscale
