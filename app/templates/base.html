@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Media Sync{% endblock %} – Media Sync</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% if bare %}
+  <main class="center">
+    {% block bare %}{% endblock %}
+  </main>
+{% else %}
+  <div class="shell">
+    <nav class="nav" aria-label="Hauptmenü">
+      <div class="nav-brand">Media Sync</div>
+      {% for item in nav %}
+      <a class="nav-item{% if item.active %} active{% endif %}" href="{{ item.href }}"
+         {% if item.active %}aria-current="page"{% endif %}>
+        {% if item.icon == "home" %}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+        {% else %}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        {% endif %}
+        <span>{{ item.label }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+    <div class="main">
+      <header class="topbar">
+        <span class="role">{{ role_label }}</span>
+        <span class="spacer"></span>
+        <button type="button" id="theme-toggle" class="btn btn-ghost" aria-label="Hell/Dunkel umschalten">Hell/Dunkel</button>
+        <form method="post" action="/logout">
+          <button class="btn btn-ghost" type="submit">Abmelden</button>
+        </form>
+      </header>
+      <main class="content">
+        {% if flash %}
+        <div class="notice {{ 'notice-error' if flash.kind == 'error' else 'notice-ok' }}" role="status">{{ flash.text }}</div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+{% endif %}
+</body>
+</html>

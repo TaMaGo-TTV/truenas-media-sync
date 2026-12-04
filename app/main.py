@@ -1,10 +1,16 @@
 """Einstiegspunkt: baut die FastAPI-App passend zur ROLE."""
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__
+from app import __version__, web
 from app.api import health
+from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
 from app.config import Settings, load_settings
+
+SESSION_MAX_AGE = 7 * 24 * 3600  # Anmeldung bleibt 7 Tage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -15,8 +21,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
     )
     app.state.settings = settings
+    app.state.login_limiter = LoginLimiter()
+
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=resolve_secret_key(settings),
+        session_cookie="mediasync_session",
+        max_age=SESSION_MAX_AGE,
+        same_site="lax",
+        https_only=False,  # Zugriff im Heimnetz läuft meist über http
+    )
+
+    @app.exception_handler(NotAuthenticated)
+    async def _to_login(request: Request, exc: NotAuthenticated):
+        return RedirectResponse("/login", status_code=303)
+
+    app.mount("/static", StaticFiles(directory=web.BASE_DIR / "static"), name="static")
 
     app.include_router(health.router)
+    app.include_router(web.router)
 
     if settings.role == "host":
         from app.host import router as role_router

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Freigaben{% endblock %}
+{% block content %}
+<h1>Freigaben</h1>
+{% if shares %}
+<div class="grid">
+  {% for s in shares %}
+  <div class="card">
+    <div class="value">{{ s.name }}</div>
+    <div class="muted path">{{ s.path }}</div>
+    <form method="post" action="/shares/{{ s.id }}/delete"
+          data-confirm="Freigabe „{{ s.name }}“ entfernen? Die Dateien bleiben unverändert."
+          onsubmit="return confirm(this.dataset.confirm);">
+      <button class="btn btn-danger" type="submit">Entfernen</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p>Noch keine Freigabe. Lege eine an, damit später Clients Dateien sehen können.</p></div>
+{% endif %}
+<div class="cta-bar">
+  <a class="btn btn-primary btn-wide" href="/shares/new">Neue Freigabe</a>
+</div>
+{% endblock %}
