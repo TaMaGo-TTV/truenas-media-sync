@@ -11,6 +11,8 @@ services:
       ROLE: host
       TZ: Europe/Berlin
       ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
+      # SCAN_INTERVAL_HOURS: 24   # automatischer Scan alle X Stunden (0 = nur manuell)
+      # HASH_FILES: 1             # 0 = nur Dateiliste, keine Prüfsummen
     ports:
       - "8080:8000"
     volumes:

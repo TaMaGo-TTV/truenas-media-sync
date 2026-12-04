@@ -20,6 +20,43 @@
     <div class="value">{{ share_count }}</div>
     <div class="muted"><a href="/shares">verwalten</a></div>
   </div>
+  <div class="card">
+    <div class="label">Dateien im Index</div>
+    <div class="value">{{ totals.files|number }}</div>
+    <div class="muted">{{ totals.bytes|filesize }}</div>
+  </div>
+  <div class="card">
+    <div class="label">Prüfsummen</div>
+    {% if not hash_files %}
+    <div class="value">ausgeschaltet</div>
+    <div class="muted">Variable HASH_FILES = 0</div>
+    {% else %}
+    <div class="value">{{ hash_percent }} %</div>
+    <div class="muted">{{ totals.hashed|number }} von {{ totals.files|number }} Dateien</div>
+    {% endif %}
+  </div>
+  <div class="card">
+    <div class="label">Automatischer Scan</div>
+    <div class="value">{% if interval_hours > 0 %}alle {{ interval_hours|round(1)|string|replace(".0", "") }} Std.{% else %}aus{% endif %}</div>
+    <div class="muted">beginnt nach dem ersten manuellen Scan</div>
+  </div>
 </div>
-<p class="muted">Scan, Clients und Zugriffe folgen mit den nächsten Features.</p>
+
+<div class="card">
+  <div class="label">Scan</div>
+  <div id="scan-progress">{% include "host/_scan_progress.html" %}</div>
+</div>
+
+<div class="cta-bar">
+  {% if progress.running %}
+  <form method="post" action="/scan/cancel">
+    <button class="btn btn-wide" type="submit">Scan abbrechen</button>
+  </form>
+  {% else %}
+  <form method="post" action="/scan/start">
+    <button class="btn btn-primary btn-wide" type="submit">Jetzt scannen</button>
+  </form>
+  {% endif %}
+</div>
+<script src="/static/scan.js"></script>
 {% endblock %}

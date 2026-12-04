@@ -1,0 +1,42 @@
+{# Fortschrittskasten. data-running sagt dem Skript, ob weiter nachgefragt werden soll. #}
+<div data-running="{{ '1' if progress.running else '0' }}">
+{% if progress.running %}
+  <div class="value">
+    <span class="dot dot-run"></span>
+    {% if progress.cancelling %}Wird abgebrochen …
+    {% elif progress.phase == "hash" %}Prüfsummen werden berechnet
+    {% else %}Dateien werden gesucht{% endif %}
+  </div>
+  {% if progress.phase == "scan" %}
+  <p class="muted">
+    {% if progress.share %}Freigabe „{{ progress.share }}“ · {% endif %}
+    {{ progress.files_seen|number }} Dateien gefunden ({{ progress.bytes_seen|filesize }})
+  </p>
+  {% else %}
+  {% set pct = (progress.hash_done * 100 // progress.hash_total) if progress.hash_total else 0 %}
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}"><div style="width: {{ pct }}%"></div></div>
+  <p class="muted">{{ progress.hash_done|number }} von {{ progress.hash_total|number }} Dateien · {{ pct }} %</p>
+  {% if progress.current %}<p class="muted path">{{ progress.current }}</p>{% endif %}
+  {% endif %}
+{% elif last %}
+  <div class="value">
+    {% if last.status == "ok" %}<span class="dot dot-ok"></span> Scan abgeschlossen
+    {% elif last.status == "fehler" %}<span class="dot dot-error"></span> Scan mit Fehlern beendet
+    {% elif last.status == "abgebrochen" %}<span class="dot dot-wait"></span> Scan abgebrochen
+    {% else %}<span class="dot dot-wait"></span> Scan unterbrochen (Neustart){% endif %}
+  </div>
+  <p class="muted">
+    Gestartet am {{ last.started_at|localtime }} ·
+    {{ last.files_seen|number }} Dateien gesehen ·
+    {{ last.new_files|number }} neu · {{ last.changed_files|number }} geändert ·
+    {{ last.removed_files|number }} entfernt · {{ last.hashed|number }} Prüfsummen
+  </p>
+  {% if last.error %}<div class="notice notice-error">{{ last.error }}</div>{% endif %}
+  {% if last.status in ("abgebrochen", "unterbrochen") and hash_files %}
+  <p class="muted">Beim nächsten Scan geht es dort weiter, wo es aufgehört hat.</p>
+  {% endif %}
+{% else %}
+  <div class="value"><span class="dot dot-wait"></span> Noch nie gescannt</div>
+  <p class="muted">Lege eine Freigabe an und klicke dann auf „Jetzt scannen“.</p>
+{% endif %}
+</div>

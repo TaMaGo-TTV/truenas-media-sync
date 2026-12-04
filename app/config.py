@@ -16,6 +16,34 @@ class Settings:
     admin_password: str | None = None
     # Schlüssel zum Signieren der Login-Cookies. Leer = wird in /config erzeugt.
     secret_key: str | None = None
+    # Indexer: Pause zwischen automatischen Scans (0 = nur manuell) und ob
+    # Prüfsummen (xxhash) berechnet werden.
+    scan_interval_hours: float = 24.0
+    hash_files: bool = True
+
+
+def _parse_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in ("1", "true", "yes", "ja", "on"):
+        return True
+    if raw in ("0", "false", "no", "nein", "off"):
+        return False
+    raise RuntimeError(f"Umgebungsvariable {name} muss 1 oder 0 sein, ist aber: {raw!r}")
+
+
+def _parse_hours(name: str, default: float) -> float:
+    raw = os.environ.get(name, "").strip().replace(",", ".")
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        raise RuntimeError(f"Umgebungsvariable {name} muss eine Zahl sein, ist aber: {raw!r}") from None
+    if value < 0:
+        raise RuntimeError(f"Umgebungsvariable {name} darf nicht negativ sein.")
+    return value
 
 
 def load_settings() -> Settings:
@@ -31,4 +59,6 @@ def load_settings() -> Settings:
         data_dir=Path(os.environ.get("DATA_DIR", "/data")),
         admin_password=os.environ.get("ADMIN_PASSWORD") or None,
         secret_key=os.environ.get("SECRET_KEY") or None,
+        scan_interval_hours=_parse_hours("SCAN_INTERVAL_HOURS", 24.0),
+        hash_files=_parse_bool("HASH_FILES", True),
     )
