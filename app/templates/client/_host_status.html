@@ -4,14 +4,17 @@
 {% elif connection.test_ok is none %}
   <div class="value"><span class="dot dot-wait"></span> Noch nicht getestet</div>
   <div class="muted path">{{ connection.url }}</div>
+  {% if connection.proxy %}<div class="muted">über Proxy <span class="path">{{ connection.proxy }}</span></div>{% endif %}
 {% elif connection.test_ok %}
   <div class="value"><span class="dot dot-ok"></span> Verbunden</div>
   <div class="muted path">{{ connection.url }}</div>
+  {% if connection.proxy %}<div class="muted">über Proxy <span class="path">{{ connection.proxy }}</span></div>{% endif %}
   <p class="muted">{{ connection.test_message }}</p>
   <div class="muted">Zuletzt geprüft: {{ connection.tested_at|localtime }}</div>
 {% else %}
   <div class="value"><span class="dot dot-error"></span> Nicht verbunden</div>
   <div class="muted path">{{ connection.url }}</div>
+  {% if connection.proxy %}<div class="muted">über Proxy <span class="path">{{ connection.proxy }}</span></div>{% endif %}
   <p>{{ connection.test_message }}</p>
   <div class="muted">Zuletzt geprüft: {{ connection.tested_at|localtime }}</div>
 {% endif %}

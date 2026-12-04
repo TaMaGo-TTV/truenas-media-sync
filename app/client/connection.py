@@ -44,6 +44,31 @@ def normalize_url(raw: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path.rstrip("/"), "", ""))
 
 
+PROXY_SCHEMES = ("socks5", "socks5h", "http", "https")
+
+
+def normalize_proxy(raw: str | None) -> str | None:
+    """Optionaler Proxy für die Verbindung zum Host, z. B. socks5://tailscale:1055. Leer = kein Proxy."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    if "://" not in raw:
+        raw = "socks5://" + raw
+    try:
+        parts = urlsplit(raw)
+        port = parts.port
+    except ValueError:
+        raise SettingsError("Die Proxy-Adresse ist ungültig. Beispiel: socks5://tailscale:1055") from None
+    if parts.scheme not in PROXY_SCHEMES:
+        raise SettingsError("Der Proxy muss mit socks5:// (oder http://) beginnen. Beispiel: socks5://tailscale:1055")
+    if not parts.hostname:
+        raise SettingsError("In der Proxy-Adresse fehlt der Rechnername. Beispiel: socks5://tailscale:1055")
+    if parts.username or parts.password:
+        raise SettingsError("Der Proxy braucht keine Zugangsdaten. Bitte ohne Benutzername und Passwort eintragen.")
+    netloc = parts.hostname if ":" not in parts.hostname else f"[{parts.hostname}]"
+    return f"{parts.scheme}://{netloc}" + (f":{port}" if port else "")
+
+
 def clean_token(raw: str | None) -> str:
     token = (raw or "").strip()
     if any(ch.isspace() for ch in token):
@@ -65,6 +90,7 @@ class Connection:
     test_ok: bool | None
     test_message: str | None
     info: dict = field(default_factory=dict)
+    proxy: str | None = None
 
     @property
     def token_hint(self) -> str:
@@ -85,6 +111,7 @@ def _from_row(row: sqlite3.Row) -> Connection:
         test_ok=None if row["test_ok"] is None else bool(row["test_ok"]),
         test_message=row["test_message"],
         info=info,
+        proxy=row["proxy"],
     )
 
 
@@ -93,20 +120,22 @@ def get_connection(conn: sqlite3.Connection) -> Connection | None:
     return _from_row(row) if row else None
 
 
-def save_connection(conn: sqlite3.Connection, url: str, token: str) -> Connection:
-    """Speichert Adresse und Token. Ein leerer Token behält den bisherigen."""
+def save_connection(conn: sqlite3.Connection, url: str, token: str, proxy: str | None = None) -> Connection:
+    """Speichert Adresse, Token und optionalen Proxy. Ein leerer Token behält den bisherigen,
+    ein leerer Proxy bedeutet „kein Proxy“."""
     url = normalize_url(url)
     token = clean_token(token)
+    proxy = normalize_proxy(proxy)
     existing = get_connection(conn)
     if existing is None:
         if not token:
             raise SettingsError("Bitte den Token eintragen. Du bekommst ihn beim Host unter „Clients“.")
-        conn.execute("INSERT INTO host_connections (url, token) VALUES (?, ?)", (url, token))
+        conn.execute("INSERT INTO host_connections (url, token, proxy) VALUES (?, ?, ?)", (url, token, proxy))
     else:
         conn.execute(
-            "UPDATE host_connections SET url = ?, token = ?, updated_at = datetime('now'), "
+            "UPDATE host_connections SET url = ?, token = ?, proxy = ?, updated_at = datetime('now'), "
             "tested_at = NULL, test_ok = NULL, test_message = NULL, test_info = NULL WHERE id = ?",
-            (url, token or existing.token, existing.id),
+            (url, token or existing.token, proxy, existing.id),
         )
     conn.commit()
     return get_connection(conn)
@@ -138,9 +167,21 @@ def store_result(conn: sqlite3.Connection, result: TestResult) -> None:
     conn.commit()
 
 
-def describe_error(exc: Exception) -> str:
+def describe_error(exc: Exception, proxy: str | None = None) -> str:
     """Übersetzt einen Verbindungsfehler in eine verständliche Meldung."""
     text = str(exc).lower()
+    if proxy:
+        # Mit Proxy betrifft ein Verbindungsfehler zuerst den Proxy, nicht den Host.
+        if isinstance(exc, httpx.ProxyError):
+            return (
+                f"Der Proxy ({proxy}) konnte den Host nicht erreichen: {exc}. "
+                "Ist das VPN verbunden und stimmt die Adresse des Hosts (im VPN, nicht die im Heimnetz)?"
+            )
+        if isinstance(exc, httpx.ConnectError):
+            return (
+                f"Der Proxy ({proxy}) ist nicht erreichbar: {exc}. "
+                "Läuft der Tailscale-Container im selben Stack, und stimmt Name und Port?"
+            )
     if isinstance(exc, httpx.TimeoutException):
         return (
             f"Keine Antwort innerhalb von {int(TIMEOUT.read)} Sekunden. Stimmt die Adresse, läuft der Host, "
@@ -166,18 +207,25 @@ def _json(response: httpx.Response):
         return None
 
 
-def run_test(url: str, token: str, transport: httpx.BaseTransport | None = None) -> TestResult:
+def make_client(url: str, proxy: str | None, transport: httpx.BaseTransport | None, **kwargs) -> httpx.Client:
+    """httpx-Client für Anfragen an den Host, bei Bedarf über den Proxy (nicht, wenn ein Test-Transport gesetzt ist)."""
+    options = {"base_url": url, "headers": {"User-Agent": USER_AGENT}, **kwargs}
+    if transport is not None:
+        options["transport"] = transport
+    elif proxy:
+        options["proxy"] = proxy
+    return httpx.Client(**options)
+
+
+def run_test(
+    url: str, token: str, transport: httpx.BaseTransport | None = None, proxy: str | None = None
+) -> TestResult:
     """Prüft nacheinander: Host erreichbar, richtiger Rollentyp, Token gültig, Dateiliste abrufbar."""
     try:
-        with httpx.Client(
-            base_url=url,
-            timeout=TIMEOUT,
-            transport=transport,
-            headers={"User-Agent": USER_AGENT},
-        ) as http:
+        with make_client(url, proxy, transport, timeout=TIMEOUT) as http:
             return _run_steps(http, token)
     except httpx.HTTPError as exc:
-        return TestResult(False, describe_error(exc))
+        return TestResult(False, describe_error(exc, proxy))
 
 
 def _run_steps(http: httpx.Client, token: str) -> TestResult:

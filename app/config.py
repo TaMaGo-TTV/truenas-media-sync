@@ -29,6 +29,9 @@ class Settings:
     hash_workers: int = 0
     # Client: so viel Platz (GB) muss auf dem Ziel nach einem Download noch frei bleiben.
     min_free_gb: float = 1.0
+    # Host: Adresse, unter der Clients (z. B. über das VPN) den Host erreichen. Wird beim neuen Token
+    # angezeigt, statt der Adresse aus der Browserzeile.
+    public_url: str | None = None
 
 
 def _parse_bool(name: str, default: bool) -> bool:
@@ -74,4 +77,5 @@ def load_settings() -> Settings:
         watch_settle_seconds=_parse_number("WATCH_SETTLE_SECONDS", 60.0),
         hash_workers=int(_parse_number("HASH_WORKERS", 0)),
         min_free_gb=_parse_number("MIN_FREE_GB", 1.0),
+        public_url=(os.environ.get("PUBLIC_URL", "").strip().rstrip("/") or None),
     )

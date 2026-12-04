@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS host_connections (
     tested_at    TEXT,
     test_ok      INTEGER,
     test_message TEXT,
-    test_info    TEXT
+    test_info    TEXT,
+    proxy        TEXT
 );
 
 -- Client: Ordner, die synchronisiert werden sollen (path relativ zur Freigabe, "" = ganze Freigabe).
@@ -186,6 +187,7 @@ def _add_column(conn: sqlite3.Connection, table: str, column: str, definition: s
 
 def _migrate(conn: sqlite3.Connection) -> None:
     _add_column(conn, "scan_runs", "reason", "TEXT")
+    _add_column(conn, "host_connections", "proxy", "TEXT")
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:

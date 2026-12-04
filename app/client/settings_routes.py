@@ -21,6 +21,7 @@ def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **ex
     context = {
         "connection": connection,
         "form_url": connection.url if connection else "",
+        "form_proxy": connection.proxy or "" if connection else "",
         "interval_hours": sync_mod.get_interval_hours(db),
         "intervals": sync_mod.INTERVAL_CHOICES,
         "subdir": sync_mod.get_subdir(db),
@@ -34,7 +35,7 @@ def _test_and_store(request: Request, db: sqlite3.Connection) -> None:
     """Testet die gespeicherte Verbindung, merkt sich das Ergebnis und meldet es."""
     connection = conn_mod.get_connection(db)
     result = conn_mod.run_test(
-        connection.url, connection.token, transport=request.app.state.http_transport
+        connection.url, connection.token, transport=request.app.state.http_transport, proxy=connection.proxy
     )
     conn_mod.store_result(db, result)
     # Die Einzelheiten stehen dauerhaft in der Statuskarte; der Hinweis bestätigt nur die Aktion.
@@ -54,12 +55,13 @@ def save_connection(
     request: Request,
     url: str = Form(""),
     token: str = Form(""),
+    proxy: str = Form(""),
     db: sqlite3.Connection = Depends(get_db),
 ):
     try:
-        conn_mod.save_connection(db, url, token)
+        conn_mod.save_connection(db, url, token, proxy)
     except SettingsError as exc:
-        return _page(request, db, 400, error=str(exc), form_url=url)
+        return _page(request, db, 400, error=str(exc), form_url=url, form_proxy=proxy)
     _test_and_store(request, db)
     return RedirectResponse("/settings", status_code=303)
 

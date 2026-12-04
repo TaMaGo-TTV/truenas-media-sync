@@ -1,0 +1,44 @@
+# Host-Stack MIT Tailscale (VPN). Ersetzt den bisherigen Stack "media-sync-host" in Portainer.
+# Platzhalter in GROSSBUCHSTABEN bzw. mit "HIER" ersetzen. Deine bisherigen Werte (Passwort, HASH_FILES, Pfade) behalten.
+#
+# Wie es funktioniert: Der Tailscale-Container läuft im "Userspace"-Modus. Dafür braucht er weder
+# /dev/net/tun noch Sonderrechte, am Jail ändert sich nichts. Er nimmt Verbindungen aus dem VPN auf
+# Port 8088 an und reicht sie an die App (Port 8000 im Container) weiter.
+
+services:
+  host:
+    image: ghcr.io/tamago-ttv/truenas-media-sync:latest
+    container_name: media-sync-host
+    restart: unless-stopped
+    environment:
+      ROLE: host
+      TZ: Europe/Berlin
+      ADMIN_PASSWORD: dein-eigenes-passwort
+      HASH_FILES: "0"
+      # Erst eintragen, wenn der Tailscale-Container läuft und du seine VPN-Adresse kennst (100.x.y.z):
+      # PUBLIC_URL: "http://100.X.Y.Z:8088"
+    ports:
+      - "8088:8000"
+    volumes:
+      - /mnt/data/media-sync-host:/config
+      - /media:/data:ro
+
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: media-sync-host-tailscale
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: "tskey-auth-HIER-DEINEN-SCHLUESSEL-EINTRAGEN"
+      TS_HOSTNAME: media-sync-host
+      TS_USERSPACE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /tmp/serve.json
+      TS_EXTRA_ARGS: "--advertise-tags=tag:mediasync-host"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        echo '{"TCP":{"8088":{"TCPForward":"media-sync-host:8000"}}}' > /tmp/serve.json
+        exec /usr/local/bin/containerboot
+    volumes:
+      - /mnt/data/media-sync-host-tailscale:/var/lib/tailscale

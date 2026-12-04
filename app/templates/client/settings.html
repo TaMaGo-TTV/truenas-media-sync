@@ -26,6 +26,16 @@
          {% if not connection %}required{% endif %}>
   <p class="muted">Den Token legst du beim Host unter „Clients“ an. Er wird dort nur einmal angezeigt.</p>
 
+  <details {% if form_proxy %}open{% endif %}>
+    <summary>Verbindung über VPN-Proxy (Tailscale im Docker)</summary>
+    <label for="proxy">Proxy (optional)</label>
+    <input id="proxy" name="proxy" type="text" value="{{ form_proxy }}" placeholder="z. B. socks5://tailscale:1055"
+           autocapitalize="none" autocomplete="off" spellcheck="false">
+    <p class="muted">Nur nötig, wenn der Host über ein VPN erreichbar ist, das als eigener Container im Stack läuft
+      (Tailscale im „Userspace“-Modus). Dann trägst du oben die VPN-Adresse des Hosts ein und hier die Adresse des
+      Tailscale-Containers. Ohne VPN oder bei einem VPN auf dem Server selbst bleibt das Feld leer.</p>
+  </details>
+
   <button class="btn btn-primary btn-wide" type="submit">Speichern und testen</button>
 </form>
 
