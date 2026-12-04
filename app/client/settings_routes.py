@@ -48,6 +48,7 @@ def _last_speedtest(db: sqlite3.Connection) -> dict | None:
     data["hints"] = speed_mod.interpret(
         speed_mod.from_dict("Netzwerk", data["network"]) if data.get("network") else None,
         speed_mod.from_dict("Datei", data["disk"]) if data.get("disk") else None,
+        speed_mod.from_dict("Parallel", data["parallel"]) if data.get("parallel") else None,
     )
     data["at_text"] = datetime.fromtimestamp(data["at"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     return data

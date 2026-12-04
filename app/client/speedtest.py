@@ -8,6 +8,7 @@ Zwei Messungen, die zusammen zeigen, wo es klemmt:
 """
 
 import random
+import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -20,6 +21,8 @@ from app.client.hostapi import HostClient, HostError
 TEST_BYTES = 24 * 1024 * 1024
 TEST_SECONDS = 8.0
 MIN_FILE_BYTES = 4 * 1024 * 1024
+PARALLEL_STREAMS = 4  # so viele gleichzeitige Verbindungen misst der dritte Test
+PARALLEL_GAIN = 1.4  # ab diesem Faktor lohnen sich mehrere Verbindungen
 SLOW_DISK_MB_S = 30.0  # darunter kann die Festplatte (oder die Last darauf) eine Leitung ausbremsen
 
 
@@ -68,9 +71,24 @@ def measure(
     return Measurement(name, total, max(end - start, 1e-6), first, rate_mb_s=rate)
 
 
-def interpret(network: Measurement | None, disk: Measurement | None) -> list[str]:
+def interpret(network: Measurement | None, disk: Measurement | None, parallel: Measurement | None = None) -> list[str]:
     """Erklärt die Zahlen in einfachen Sätzen."""
     hints = []
+    if network and parallel and network.mb_per_s > 0:
+        factor = parallel.mb_per_s / network.mb_per_s
+        single = f"{network.mb_per_s:.1f}".replace(".", ",")
+        many = f"{parallel.mb_per_s:.1f}".replace(".", ",")
+        if factor >= PARALLEL_GAIN:
+            hints.append(
+                f"Mehrere Verbindungen gleichzeitig sind deutlich schneller ({many} statt {single} MB/s). Eine einzelne "
+                "Verbindung wird also vom Weg (Verzögerung, Tunnel) begrenzt, nicht die Leitung. Mehrere gleichzeitige "
+                "Downloads würden das nutzen."
+            )
+        else:
+            hints.append(
+                f"Mehrere Verbindungen bringen kaum mehr ({many} statt {single} MB/s). Der Weg insgesamt ist ausgelastet: "
+                "die Leitung, die Rechenleistung des Tunnels oder anderer Verkehr."
+            )
     if network and disk and network.mb_per_s > 0:
         # Die Festplatte zählt nur, wenn sie langsamer ist als der Weg UND absolut langsam
         # (eine Festplatte, die 400 MB/s liest, bremst keine Internetleitung).
@@ -92,9 +110,46 @@ def interpret(network: Measurement | None, disk: Measurement | None) -> list[str
     return hints
 
 
+def measure_parallel(host: HostClient, streams: int = PARALLEL_STREAMS, size: int = TEST_BYTES) -> Measurement:
+    """Mehrere gleichzeitige Verbindungen. Die Raten der einzelnen Verbindungen werden addiert."""
+    started = time.monotonic()
+    results: list[Measurement] = []
+    errors: list[Exception] = []
+    lock = threading.Lock()
+
+    def worker() -> None:
+        try:
+            with host.open_speedtest(size) as response:
+                if response.status_code != 200:
+                    raise HostError(f"Der Host antwortete unerwartet (HTTP {response.status_code}).")
+                m = measure("Verbindung", response.iter_bytes(), started=started)
+            with lock:
+                results.append(m)
+        except (httpx.HTTPError, HostError) as exc:
+            with lock:
+                errors.append(exc)
+
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(streams)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    if not results:
+        exc = errors[0] if errors else HostError("Keine Antwort vom Host.")
+        raise HostError(describe_error(exc, host.proxy, host.url)) if isinstance(exc, httpx.HTTPError) else exc
+    firsts = [m.first_byte for m in results if m.first_byte is not None]
+    return Measurement(
+        f"{streams} Verbindungen",
+        sum(m.bytes for m in results),
+        max(m.seconds for m in results),
+        min(firsts) if firsts else None,
+        rate_mb_s=sum(m.mb_per_s for m in results),
+    )
+
+
 def run_speedtest(host: HostClient) -> dict:
     """Führt beide Messungen aus. Das Ergebnis ist ein Wörterbuch für die Anzeige und zum Speichern."""
-    result: dict = {"network": None, "disk": None, "disk_note": "", "at": time.time()}
+    result: dict = {"network": None, "parallel": None, "streams": PARALLEL_STREAMS, "disk": None, "disk_note": "", "at": time.time()}
     try:
         started = time.monotonic()
         with host.open_speedtest(TEST_BYTES) as response:
@@ -107,6 +162,8 @@ def run_speedtest(host: HostClient) -> dict:
             result["network"] = _as_dict(measure("Netzwerk", response.iter_bytes(), started=started))
     except httpx.HTTPError as exc:
         raise HostError(describe_error(exc, host.proxy, host.url)) from exc
+
+    result["parallel"] = _as_dict(measure_parallel(host))
 
     target = _pick_file(host)
     if target is None:

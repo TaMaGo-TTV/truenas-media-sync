@@ -8,7 +8,11 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 
+import json
+
 from app.client import speedtest as sp
+from app.client.connection import Connection
+from app.client.kv import get_setting
 from app.client.hostapi import HostClient, HostError
 from app.config import Settings
 from app.db import connect
@@ -265,3 +269,96 @@ def test_verbindungsfehler_beim_speedtest(web, live_host):
 
 def test_ergebnis_wird_nicht_ohne_host_angezeigt(web):
     assert "Geschwindigkeitstest" not in web.get("/settings").text  # erst mit eingetragenem Host
+
+
+# --- Mehrere gleichzeitige Verbindungen -----------------------------------------------------
+
+def mk(rate):
+    return sp.Measurement("x", 10 * MIB, 10 * MIB / (rate * MIB), 0.1, rate_mb_s=rate)
+
+
+def test_erklaerung_parallel_lohnt_sich():
+    hints = sp.interpret(mk(3.0), None, mk(9.0))
+    assert any("Mehrere Verbindungen gleichzeitig sind deutlich schneller (9,0 statt 3,0 MB/s)" in h for h in hints)
+    assert any("gleichzeitige Downloads" in h for h in hints)
+
+
+def test_erklaerung_parallel_bringt_nichts():
+    hints = sp.interpret(mk(3.0), None, mk(3.4))
+    assert any("kaum mehr (3,4 statt 3,0 MB/s)" in h and "ausgelastet" in h for h in hints)
+    assert not any("deutlich schneller" in h for h in hints)
+
+
+def test_erklaerung_ohne_parallelmessung_wie_vorher():
+    assert not any("Verbindungen" in h for h in sp.interpret(mk(3.0), mk(2.9)))
+
+
+def fake_speedhost(on_request=None, fail_after=None):
+    sent = {"count": 0}
+
+    def respond(request):
+        sent["count"] += 1
+        if on_request:
+            on_request()
+        if request.url.path != "/api/speedtest":
+            return httpx.Response(404, json={"detail": "x"})
+        size = int(request.url.params["size"])
+        return httpx.Response(200, content=b"x" * size)
+
+    return httpx.MockTransport(respond), sent
+
+
+CONN = Connection(1, "http://h:8088", "tms_x", "", None, None, None)
+
+
+def test_die_verbindungen_laufen_wirklich_gleichzeitig():
+    barrier = threading.Barrier(4, timeout=5)  # jede Anfrage wartet, bis alle vier da sind
+    transport, sent = fake_speedhost(on_request=barrier.wait)
+    with HostClient(CONN, transport) as host:
+        m = sp.measure_parallel(host, streams=4, size=1 * MIB)
+    assert sent["count"] == 4 and m.bytes == 4 * MIB
+    assert m.name == "4 Verbindungen" and m.mb_per_s > 0
+
+
+def test_parallel_addiert_die_mengen():
+    transport, _ = fake_speedhost()
+    with HostClient(CONN, transport) as host:
+        m = sp.measure_parallel(host, streams=3, size=2 * MIB)
+    assert m.bytes == 6 * MIB
+
+
+def test_parallel_teilweise_fehler_zaehlt_nur_erfolge():
+    calls = {"n": 0}
+
+    def respond(request):
+        calls["n"] += 1
+        if calls["n"] % 2 == 0:
+            raise httpx.ConnectError("[Errno 111] Connection refused")
+        return httpx.Response(200, content=b"x" * MIB)
+
+    with HostClient(CONN, httpx.MockTransport(respond)) as host:
+        m = sp.measure_parallel(host, streams=4, size=MIB)
+    assert m.bytes == 2 * MIB
+
+
+def test_parallel_alle_fehlgeschlagen():
+    def boom(request):
+        raise httpx.ConnectError("[Errno 111] Connection refused")
+
+    with HostClient(CONN, httpx.MockTransport(boom)) as host, pytest.raises(HostError, match="abgelehnt"):
+        sp.measure_parallel(host, streams=3, size=MIB)
+
+
+def test_oberflaeche_zeigt_die_parallelmessung(web, live_host):
+    web.post("/settings/connection", data={"url": live_host.url, "token": live_host.token})
+    web.post("/settings/speedtest")
+    page = web.get("/settings").text
+    assert "Weg mit 4 Verbindungen:" in page and "alle zusammen" in page
+    assert ("Mehrere Verbindungen" in page)  # eine der beiden Erklärungen
+
+
+def test_ergebnis_enthaelt_die_anzahl_der_verbindungen(web, live_host):
+    web.post("/settings/connection", data={"url": live_host.url, "token": live_host.token})
+    web.post("/settings/speedtest")
+    stored = json.loads(get_setting(connect(web.app.state.settings.config_dir), "speedtest_last"))
+    assert stored["streams"] == 4 and stored["parallel"]["bytes"] > 0
