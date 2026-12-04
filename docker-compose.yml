@@ -10,6 +10,7 @@ services:
     environment:
       ROLE: host
       TZ: Europe/Berlin
+      ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
     ports:
       - "8080:8000"
     volumes:
@@ -23,6 +24,7 @@ services:
     environment:
       ROLE: client
       TZ: Europe/Berlin
+      ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
     ports:
       - "8081:8000"
     volumes:

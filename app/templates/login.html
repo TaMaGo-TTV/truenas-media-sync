@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Anmelden{% endblock %}
+{% block bare %}
+<div class="card login">
+  <h1>Media Sync</h1>
+  <p class="muted">{{ role_label }} · Version {{ version }}</p>
+  {% if no_password %}
+  <div class="notice notice-warn">
+    Es ist noch kein Admin-Passwort gesetzt. Trage in Portainer im Stack die Zeile
+    <code>ADMIN_PASSWORD: dein-passwort</code> unter <code>environment</code> ein
+    und starte den Stack neu.
+  </div>
+  {% else %}
+  {% if error %}<div class="notice notice-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <label for="password">Passwort</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+    <button class="btn btn-primary btn-wide" type="submit">Anmelden</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

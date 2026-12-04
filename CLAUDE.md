@@ -93,23 +93,43 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 - Jede Anleitung für mich mit allen Befehlen und Klicks einzeln ausschreiben (ich habe kaum Linux-Erfahrung)
 - Nach jedem Feature: kurze Anleitung, wie ich es in Portainer teste
 
-## 6. Projektstruktur (Grundgerüst)
+## 6. Projektstruktur
 ```
 app/
   main.py          # FastAPI-App, bindet je nach ROLE die passenden Router ein
-  config.py        # Einstellungen aus Umgebungsvariablen (ROLE, CONFIG_DIR, DATA_DIR)
-  api/health.py    # GET /api/health (beide Rollen)
-  host/            # Host-spezifischer Code (Freigaben, Indexer, Clients, API)
-  client/          # Client-spezifischer Code (Verbindung, Sync-Engine, Zeitplan)
-  templates/       # Jinja-Templates
-  static/          # CSS, JS, Icons, PWA-Manifest
+  config.py        # Einstellungen aus Umgebungsvariablen
+  auth.py          # Login (Admin-Passwort), Login-Bremse, Cookie-Schlüssel
+  db.py            # SQLite in /config (Schema wird beim Öffnen sichergestellt)
+  web.py           # Templates, Menü, /login und /logout (beide Rollen)
+  api/health.py    # GET /api/health (beide Rollen, ohne Login)
+  host/            # Host: routes.py (Seiten), shares.py (Freigaben-Logik)
+  client/          # Client: routes.py (Dashboard, mehr folgt)
+  templates/       # Jinja-Templates (base.html, login.html, host/, client/)
+  static/          # app.css (Mobile-First, dunkel/hell), theme.js
 tests/             # pytest-Tests
 Dockerfile
 docker-compose.yml # Beispiel-Stack für Portainer
 .github/workflows/ci.yml  # Tests + Image nach ghcr.io
 ```
 
-## 7. Lokale Befehle
+## 7. Umgebungsvariablen
+| Variable | Bedeutung |
+|---|---|
+| `ROLE` | `host` oder `client` (Pflicht) |
+| `ADMIN_PASSWORD` | Passwort der Weboberfläche. Ohne Passwort ist keine Anmeldung möglich |
+| `SECRET_KEY` | optional, signiert die Login-Cookies. Sonst wird `/config/secret_key` erzeugt |
+| `CONFIG_DIR` | Standard `/config` (Datenbank, Schlüssel) |
+| `DATA_DIR` | Standard `/data` (Host: Daten nur lesend; Client: Ziel) |
+| `PORT` | Standard `8000` im Container |
+
+## 8. Stand der Umsetzung
+- Grundgerüst, `/api/health`, CI und Image-Build: fertig
+- Login für die Weboberfläche, Freigaben im Host (Anlegen, Ordner-Auswahl, Entfernen): fertig
+- Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
+  (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
+- Nächste Schritte laut Bauplan: Indexer, Clients und Tokens, API, dann die Client-Seite
+
+## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`
 - Tests: `pytest`
-- Starten: `ROLE=host uvicorn app.main:app --reload --port 8000`
+- Starten: `ROLE=host ADMIN_PASSWORD=test CONFIG_DIR=./config DATA_DIR=./data uvicorn app.main:app --reload --port 8000`

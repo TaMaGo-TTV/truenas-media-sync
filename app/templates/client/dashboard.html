@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="card">
+  <div class="label">Status</div>
+  <div class="value"><span class="dot dot-ok"></span> läuft</div>
+  <div class="muted">Version {{ version }}</div>
+</div>
+<p class="muted">Verbindung zum Host, Durchsuchen und Sync folgen mit den nächsten Features.</p>
+{% endblock %}

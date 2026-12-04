@@ -1,5 +1,5 @@
 """Client-Rolle: Verbindung, Durchsuchen, Sync-Engine (folgt in eigenen Features)."""
 
-from fastapi import APIRouter
+from app.client.routes import router
 
-router = APIRouter(tags=["client"])
+__all__ = ["router"]

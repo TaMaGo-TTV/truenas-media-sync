@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="grid">
+  <div class="card">
+    <div class="label">Status</div>
+    <div class="value"><span class="dot dot-ok"></span> läuft</div>
+    <div class="muted">Version {{ version }}</div>
+  </div>
+  <div class="card">
+    <div class="label">Datenordner</div>
+    <div class="value">
+      {% if data_ok %}<span class="dot dot-ok"></span> erreichbar{% else %}<span class="dot dot-error"></span> nicht gefunden{% endif %}
+    </div>
+    <div class="muted">{{ data_dir }}</div>
+  </div>
+  <div class="card">
+    <div class="label">Freigaben</div>
+    <div class="value">{{ share_count }}</div>
+    <div class="muted"><a href="/shares">verwalten</a></div>
+  </div>
+</div>
+<p class="muted">Scan, Clients und Zugriffe folgen mit den nächsten Features.</p>
+{% endblock %}
