@@ -11,6 +11,7 @@ from app import __version__, web
 from app.api import health
 from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
 from app.config import Settings, load_settings
+from app.client.sync import SyncEngine
 from app.host.indexer import Indexer
 
 SESSION_MAX_AGE = 7 * 24 * 3600  # Anmeldung bleibt 7 Tage
@@ -22,6 +23,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         # Läuft nur beim echten Serverstart, nicht beim bloßen Erzeugen der App.
+        engine = getattr(app.state, "sync_engine", None)
+        if engine is not None:
+            engine.mark_interrupted()  # Sync, der beim letzten Beenden noch lief
+            engine.start_scheduler()
         indexer = getattr(app.state, "indexer", None)
         if indexer is not None:
             indexer.mark_interrupted()  # Lauf, der beim letzten Beenden noch aktiv war
@@ -30,6 +35,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         if indexer is not None:
             indexer.stop()
+        if engine is not None:
+            engine.stop()
 
     app = FastAPI(
         title=f"TrueNAS Media Sync ({settings.role})",
@@ -37,6 +44,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    if settings.role == "client":
+        app.state.sync_engine = SyncEngine(
+            settings.config_dir,
+            settings.data_dir,
+            get_transport=lambda: app.state.http_transport,
+            min_free_bytes=int(settings.min_free_gb * 1024**3),
+        )
     if settings.role == "host":
         app.state.indexer = Indexer(
             settings.config_dir,

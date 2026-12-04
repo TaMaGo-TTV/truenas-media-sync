@@ -2,12 +2,13 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Dashboard</h1>
+
+<div class="card">
+  <div class="label">Sync</div>
+  <div id="sync-progress">{% include "client/_sync_progress.html" %}</div>
+</div>
+
 <div class="grid">
-  <div class="card">
-    <div class="label">Status</div>
-    <div class="value"><span class="dot dot-ok"></span> läuft</div>
-    <div class="muted">Version {{ version }}</div>
-  </div>
   <div class="card">
     <div class="label">Host</div>
     {% include "client/_host_status.html" %}
@@ -17,10 +18,32 @@
     <div class="value">{{ selections|length }} Ordner</div>
     <div class="muted">{{ rule_count }} Regel{{ "n" if rule_count != 1 }} · <a href="/browse">durchsuchen</a> · <a href="/rules">Regeln</a></div>
   </div>
+  <div class="card">
+    <div class="label">Ziel</div>
+    <div class="path">{{ target.path }}</div>
+    <div class="muted">
+      {% if not target.exists %}<span class="state-bad">Zielordner nicht eingebunden</span>
+      {% elif target.free is not none %}{{ target.free|filesize }} frei{% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="label">Version</div>
+    <div class="value"><span class="dot dot-ok"></span> läuft</div>
+    <div class="muted">Version {{ version }}</div>
+  </div>
 </div>
 {% include "client/_host_shares.html" %}
-<p class="muted">Durchsuchen, Regeln und der eigentliche Sync folgen mit den nächsten Features.</p>
+
 <div class="cta-bar">
-  <a class="btn btn-primary btn-wide" href="/settings">{% if connection %}Einstellungen{% else %}Host einrichten{% endif %}</a>
+  {% if progress.running %}
+  <form method="post" action="/sync/cancel"><button class="btn btn-wide" type="submit">Sync abbrechen</button></form>
+  {% elif not connection %}
+  <a class="btn btn-primary btn-wide" href="/settings">Host einrichten</a>
+  {% elif not selections %}
+  <a class="btn btn-primary btn-wide" href="/browse">Ordner auswählen</a>
+  {% else %}
+  <form method="post" action="/sync/start"><button class="btn btn-primary btn-wide" type="submit">Jetzt synchronisieren</button></form>
+  {% endif %}
 </div>
+<script src="/static/sync.js"></script>
 {% endblock %}

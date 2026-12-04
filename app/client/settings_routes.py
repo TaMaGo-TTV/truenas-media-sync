@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from app.auth import require_login
 from app.client import connection as conn_mod
+from app.client import sync as sync_mod
 from app.client.connection import SettingsError
 from app.db import get_db
 from app.web import flash, render
@@ -16,7 +17,15 @@ router = APIRouter(tags=["client"], dependencies=[Depends(require_login)], inclu
 
 def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **extra):
     connection = conn_mod.get_connection(db)
-    context = {"connection": connection, "form_url": connection.url if connection else ""}
+    engine = request.app.state.sync_engine
+    context = {
+        "connection": connection,
+        "form_url": connection.url if connection else "",
+        "interval_hours": sync_mod.get_interval_hours(db),
+        "intervals": sync_mod.INTERVAL_CHOICES,
+        "subdir": sync_mod.get_subdir(db),
+        "target": engine.target_info(db),
+    }
     context.update(extra)
     return render(request, "client/settings.html", status_code=status_code, **context)
 

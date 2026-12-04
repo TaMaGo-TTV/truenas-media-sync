@@ -1,12 +1,16 @@
 """Client: Abfragen beim Host (Freigaben, Ordner, Dateilisten)."""
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 import httpx
 
 from app.client.connection import TIMEOUT, USER_AGENT, Connection, describe_error
 
 PAGE = 5000
+CHUNK_SIZE = 1024 * 1024  # so viel wird beim Laden auf einmal geschrieben
+# Beim Laden großer Dateien darf zwischen zwei Stücken etwas Zeit vergehen (langsames VPN).
+STREAM_TIMEOUT = httpx.Timeout(connect=5.0, read=30.0, write=30.0, pool=5.0)
 
 
 class HostError(Exception):
@@ -48,6 +52,15 @@ class HostClient:
         if not isinstance(data, dict):
             raise HostError("Der Host antwortete mit etwas, das keine gültige Antwort ist.")
         return data
+
+    @contextmanager
+    def open_file(self, share_id: int, path: str, headers: dict | None = None):
+        """Öffnet den Download einer Datei und gibt die (noch nicht gelesene) Antwort zurück.
+        Fehlerstatus prüft der Aufrufer selbst. Netzwerkfehler kommen als httpx.HTTPError."""
+        with self._http.stream(
+            "GET", "/api/file", params={"share": share_id, "path": path}, headers=headers, timeout=STREAM_TIMEOUT
+        ) as response:
+            yield response
 
     def manifest(self) -> dict:
         return self._get("/api/manifest")

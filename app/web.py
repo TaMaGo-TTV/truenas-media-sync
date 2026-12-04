@@ -42,6 +42,20 @@ def localtime(value: str | None) -> str:
     return moment.astimezone(zone).strftime("%d.%m.%Y %H:%M")
 
 
+def duration(seconds) -> str:
+    """75 -> "1 Min.", 4000 -> "1 Std. 6 Min.", ... (grob, für „noch etwa“)."""
+    seconds = int(seconds or 0)
+    if seconds < 60:
+        return f"{seconds} Sek."
+    minutes = seconds // 60
+    if minutes < 60:
+        return f"{minutes} Min."
+    hours, minutes = divmod(minutes, 60)
+    if hours < 48:
+        return f"{hours} Std. {minutes} Min." if minutes else f"{hours} Std."
+    return f"{hours // 24} Tage"
+
+
 def number(value) -> str:
     """12345 -> "12.345"."""
     return f"{int(value or 0):,}".replace(",", ".")
@@ -54,6 +68,7 @@ def dateien(value) -> str:
 
 
 templates.env.filters["dateien"] = dateien
+templates.env.filters["duration"] = duration
 templates.env.filters["filesize"] = filesize
 templates.env.filters["localtime"] = localtime
 templates.env.filters["number"] = number
@@ -69,6 +84,7 @@ NAV = {
         ("Dashboard", "/", "home"),
         ("Durchsuchen", "/browse", "browse"),
         ("Regeln", "/rules", "filter"),
+        ("Aktivität", "/activity", "activity"),
         ("Einstellungen", "/settings", "settings"),
     ],
 }

@@ -244,7 +244,7 @@ def test_einrichten_und_testen(web):
 
     dashboard = web.get("/").text
     assert "Verbunden" in dashboard and "Animes" in dashboard and "12.482 Dateien" in dashboard
-    assert "Einstellungen</a>" in dashboard
+    assert "Ordner auswählen" in dashboard  # verbunden, aber noch nichts gewählt
 
 
 def test_token_wird_nirgends_angezeigt(web):

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Aktivität{% endblock %}
+{% block content %}
+<h1>Aktivität</h1>
+
+<div class="card">
+  <div class="label">Aktueller Stand</div>
+  <div id="sync-progress">{% include "client/_sync_progress.html" %}</div>
+</div>
+
+<h2>Protokoll</h2>
+<nav class="tabs" aria-label="Filter">
+  {% for key, label in views %}<a class="tab{% if key == view %} active{% endif %}" href="/activity?view={{ key }}">{{ label }}</a>{% endfor %}
+</nav>
+{% if events %}
+<div class="card list">
+  {% for e in events %}
+  <div class="row event">
+    <span class="dot {% if e.level == 'error' %}dot-error{% elif e.level == 'warn' %}dot-wait{% else %}dot-ok{% endif %}"></span>
+    <div class="tree-link">
+      <span><strong>{{ kind_labels.get(e.kind, e.kind) }}</strong>{% if e.path %} · <span class="path">{{ e.path }}</span>{% endif %}</span>
+      <small class="muted">{{ e.at|localtime }}{% if e.bytes %} · {{ e.bytes|filesize }}{% endif %}{% if e.message %} · {{ e.message }}{% endif %}</small>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">{% if view == "probleme" %}Keine Probleme. 🎉{% else %}Noch nichts protokolliert.{% endif %}</p></div>
+{% endif %}
+
+<h2>Letzte Läufe</h2>
+{% if runs %}
+<div class="grid">
+  {% for r in runs %}
+  <div class="card">
+    <div class="value">
+      {% if r.status == "ok" %}<span class="dot dot-ok"></span>{% elif r.status == "fehler" %}<span class="dot dot-error"></span>{% elif r.status == "running" %}<span class="dot dot-run"></span>{% else %}<span class="dot dot-wait"></span>{% endif %}
+      {{ r.started_at|localtime }}
+    </div>
+    <div class="muted">{{ r.reason or "" }} · {{ r.status }}</div>
+    <div class="muted">
+      {{ r.downloaded_files|dateien }} geladen ({{ r.downloaded_bytes|filesize }})
+      {% if r.adopted_files %} · {{ r.adopted_files|number }} übernommen{% endif %}
+      {% if r.conflicts %} · {{ r.conflicts|number }} Konflikte{% endif %}
+      {% if r.skipped_files %} · {{ r.skipped_files|number }} übersprungen{% endif %}
+      {% if r.failed_files %} · {{ r.failed_files|number }} fehlgeschlagen{% endif %}
+    </div>
+    {% if r.error %}<div class="muted state-bad">{{ r.error }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Noch kein Sync gelaufen.</p></div>
+{% endif %}
+<script src="/static/sync.js"></script>
+{% endblock %}
