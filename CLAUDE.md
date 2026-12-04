@@ -105,7 +105,8 @@ app/
   host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash),
                    #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
                    #       clients.py (Clients, Tokens), client_routes.py (Seiten), api.py (Bearer-API)
-  client/          # Client: routes.py (Dashboard, mehr folgt)
+  client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
+                   #         connection.py (Host-Adresse/Token speichern, Verbindung testen)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
 tests/             # pytest-Tests
@@ -151,12 +152,19 @@ docker-compose.yml # Beispiel-Stack für Portainer
   `READY_MIN_AGE_SECONDS` (120 s) unverändert und, falls HASH_FILES=1, mit Prüfsumme. Die Datei wird vor
   dem Senden gegen den Index geprüft (Größe/Zeit; Symlink-Tausch); bei Abweichung 409. Fremde oder
   unbekannte Freigaben antworten gleich mit 404. Nur lesend (Schreib-Methoden: 405)
+- Client-Verbindung: fertig. Einstellungen: Host-Adresse + Token, „Speichern und testen“ / „Nur Verbindung
+  testen“ / entfernen. Test in Stufen: Host erreichbar und wirklich ein Host (`/api/health`, ohne Token),
+  Token gültig (`/api/me`), Dateiliste abrufbar (`/api/manifest`); verständliche Meldungen bei Zeitüberschreitung,
+  abgelehnter Verbindung, unbekanntem Namen, Zertifikatsproblemen, falschem Token, Client statt Host.
+  Ergebnis wird gespeichert und im Dashboard gezeigt (Freigaben mit Dateizahl/Größe). Der Token liegt im
+  Klartext in der Datenbank unter /config (der Client muss ihn senden können), wird aber nie angezeigt
+  (nur die letzten 4 Zeichen). Tabelle `host_connections` ist für mehrere Hosts (Stufe 0.5) vorbereitet
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- Nächste Schritte laut Bauplan: Client-Seite (Verbindung, Durchsuchen, Regeln, Sync-Engine), VPN-Anbindung
+- Nächste Schritte laut Bauplan: Client „Durchsuchen“ und „Regeln“, Sync-Engine, VPN-Anbindung (Tailscale)
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`

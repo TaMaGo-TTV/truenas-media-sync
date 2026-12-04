@@ -36,6 +36,20 @@ CREATE TABLE IF NOT EXISTS client_shares (
     PRIMARY KEY (client_id, share_id)
 );
 
+-- Client: die Verbindung zum Host. Der Token muss im Klartext liegen, weil der Client ihn
+-- bei jeder Anfrage mitschicken muss; er steht nur in /config und wird nie angezeigt.
+-- (Eine Tabelle mit Nummer, damit später mehrere Hosts möglich sind.)
+CREATE TABLE IF NOT EXISTS host_connections (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    url          TEXT NOT NULL,
+    token        TEXT NOT NULL,
+    updated_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    tested_at    TEXT,
+    test_ok      INTEGER,
+    test_message TEXT,
+    test_info    TEXT
+);
+
 -- Index der Dateien in den Freigaben (Pfad relativ zur Freigabe).
 -- hash = NULL heißt: Prüfsumme noch nicht berechnet oder Datei seit dem letzten Mal geändert.
 CREATE TABLE IF NOT EXISTS files (

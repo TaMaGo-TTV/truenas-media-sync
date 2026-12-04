@@ -1,0 +1,17 @@
+{# Zustand der Verbindung zum Host. Erwartet: connection (oder None) #}
+{% if not connection %}
+  <div class="value"><span class="dot dot-wait"></span> Noch kein Host eingerichtet</div>
+{% elif connection.test_ok is none %}
+  <div class="value"><span class="dot dot-wait"></span> Noch nicht getestet</div>
+  <div class="muted path">{{ connection.url }}</div>
+{% elif connection.test_ok %}
+  <div class="value"><span class="dot dot-ok"></span> Verbunden</div>
+  <div class="muted path">{{ connection.url }}</div>
+  <p class="muted">{{ connection.test_message }}</p>
+  <div class="muted">Zuletzt geprüft: {{ connection.tested_at|localtime }}</div>
+{% else %}
+  <div class="value"><span class="dot dot-error"></span> Nicht verbunden</div>
+  <div class="muted path">{{ connection.url }}</div>
+  <p>{{ connection.test_message }}</p>
+  <div class="muted">Zuletzt geprüft: {{ connection.tested_at|localtime }}</div>
+{% endif %}

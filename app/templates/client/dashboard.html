@@ -2,10 +2,20 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Dashboard</h1>
-<div class="card">
-  <div class="label">Status</div>
-  <div class="value"><span class="dot dot-ok"></span> läuft</div>
-  <div class="muted">Version {{ version }}</div>
+<div class="grid">
+  <div class="card">
+    <div class="label">Status</div>
+    <div class="value"><span class="dot dot-ok"></span> läuft</div>
+    <div class="muted">Version {{ version }}</div>
+  </div>
+  <div class="card">
+    <div class="label">Host</div>
+    {% include "client/_host_status.html" %}
+  </div>
 </div>
-<p class="muted">Verbindung zum Host, Durchsuchen und Sync folgen mit den nächsten Features.</p>
+{% include "client/_host_shares.html" %}
+<p class="muted">Durchsuchen, Regeln und der eigentliche Sync folgen mit den nächsten Features.</p>
+<div class="cta-bar">
+  <a class="btn btn-primary btn-wide" href="/settings">{% if connection %}Einstellungen{% else %}Host einrichten{% endif %}</a>
+</div>
 {% endblock %}

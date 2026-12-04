@@ -58,7 +58,7 @@ NAV = {
         ("Freigaben", "/shares", "folder"),
         ("Clients", "/clients", "users"),
     ],
-    "client": [("Dashboard", "/", "home")],
+    "client": [("Dashboard", "/", "home"), ("Einstellungen", "/settings", "settings")],
 }
 ROLE_LABEL = {"host": "Host", "client": "Client"}
 
