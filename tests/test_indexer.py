@@ -379,9 +379,9 @@ def test_scan_ueber_die_oberflaeche(web):
 
     page = web.get("/").text
     assert "Scan abgeschlossen" in page and "Scan gestartet" in page
-    assert "2,0 KiB" in page
+    assert "2,0 KB" in page
     assert "100 %" in page
-    assert "1 Dateien · 2,0 KiB" in web.get("/shares").text
+    assert "1 Dateien · 2,0 KB" in web.get("/shares").text
 
 
 def test_fortschrittskasten_und_abbrechen(web):
@@ -404,8 +404,8 @@ def test_fortschrittskasten_und_abbrechen(web):
 def test_hilfsfilter():
     from app.web import filesize, localtime, number
 
-    assert filesize(0) == "0 B" and filesize(1536) == "1,5 KiB"
-    assert filesize(8 * 1024**4) == "8,0 TiB"
+    assert filesize(0) == "0 B" and filesize(1536) == "1,5 KB"
+    assert filesize(8 * 1024**4) == "8,0 TB"
     assert number(1234567) == "1.234.567"
     assert localtime(None) == "–"
     os.environ["TZ"] = "Europe/Berlin"
