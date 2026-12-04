@@ -14,6 +14,8 @@ services:
       ROLE: client
       TZ: Europe/Berlin
       ADMIN_PASSWORD: dein-client-passwort
+      # PUID: 568   # geladene Dateien gehören diesem Benutzer statt root (PGID: Gruppe). Gilt nur für diese App,
+      # PGID: 568   # nicht für den Tailscale-Container. Der Benutzer muss in /data schreiben dürfen.
     ports:
       - "8089:8000"
     volumes:

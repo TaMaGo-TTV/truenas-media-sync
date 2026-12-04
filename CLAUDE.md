@@ -96,6 +96,7 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 ## 6. Projektstruktur
 ```
 app/
+  entrypoint.py    # Start im Container: wechselt bei PUID/PGID den Benutzer, startet dann die App
   main.py          # FastAPI-App, bindet je nach ROLE die passenden Router ein
   config.py        # Einstellungen aus Umgebungsvariablen
   auth.py          # Login (Admin-Passwort), Login-Bremse, Cookie-Schlüssel
@@ -136,6 +137,8 @@ docker-compose.yml # Beispiel-Stack für Portainer
 | `HASH_WORKERS` | Host: Prüfsummen parallel. `0` (Standard) = ein Arbeiter je Datenträger/Pool, `1` = nacheinander, `N` = höchstens N (max. 4) |
 | `MIN_FREE_GB` | Client: so viel Platz (GB) muss auf dem Ziel nach einem Download noch frei bleiben (Standard `1`) |
 | `PUBLIC_URL` | Host: Adresse, unter der Clients den Host erreichen (z. B. `http://100.x.y.z:8088`). Wird beim neuen Token angezeigt |
+| `PUID` / `PGID` | Beide Rollen: Benutzer-/Gruppennummer, unter der die App läuft (PGID fehlt = PUID). Ohne PUID läuft sie als root. Übergeben wird nur der Konfigurationsordner, nie `/data`; der Benutzer braucht dort die Rechte (Host: lesen, Client: schreiben). Gilt NICHT für den Tailscale-Container |
+| `UMASK` | optional, z. B. `002`: neue Dateien sind für die Gruppe beschreibbar |
 | `TZ` | Zeitzone für Anzeigen, z. B. `Europe/Berlin` |
 
 ## 8. Stand der Umsetzung
