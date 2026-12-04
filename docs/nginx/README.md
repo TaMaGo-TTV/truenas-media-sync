@@ -13,6 +13,22 @@ Die App erkennt die echte Adresse des Anrufers am letzten Eintrag von `X-Forward
 Ein Anrufer kann ihn nicht fälschen. Kommt eine Anfrage über einen Proxy ohne diesen Header, gilt sie als Internet.
 `UI_ALLOW_PUBLIC=1` schaltet den Schutz ab (nicht empfohlen).
 
+## Token an den Standort binden
+Zusätzlich zum Token kann der Host jeden Client auf seinen Standort festlegen. Ein gestohlener Token ist dann von
+anderen Orten aus wertlos (Antwort „403“).
+1. Host-Oberfläche → **Clients** → den Client öffnen → Abschnitt **Standort**.
+2. Eintragen, von wo er sich melden darf, und **Hinzufügen** klicken:
+   - eine Adresse (`203.0.113.7`),
+   - ein Netz (`203.0.113.0/24`) oder
+   - einen Namen, am besten dem DDNS-Namen des Clients (`meinclient.example.org`). Er wird alle 60 Sekunden neu
+     aufgelöst, eine wechselnde Adresse macht also keine Arbeit.
+3. Einfachster Weg ohne Tippen: Der Client verbindet sich einmal, dann erscheint unter **Standort** die zuletzt
+   gesehene Adresse mit dem Knopf **Nur die zuletzt gesehene Adresse erlauben**.
+4. Wird ein Client abgewiesen, steht dort **Zuletzt abgewiesen** mit dem Knopf **Diese Adresse erlauben**.
+
+Ohne Eintrag gilt der Token weiter von überall. Mit mindestens einem Eintrag gilt nur noch die Liste. Der Client
+zeigt bei Abweisung den Hinweis „Standort-Bindung“ im Verbindungstest und im Sync-Protokoll.
+
 ## Einstellungen im Nginx Proxy Manager
 Proxy Host anlegen:
 - Domain Names: `sync.deinedomain.de`

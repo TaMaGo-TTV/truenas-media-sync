@@ -38,7 +38,15 @@ def current_client(
     if limiter.is_locked(ip):
         raise HTTPException(429, "Zu viele Fehlversuche. Bitte kurz warten.", headers={"Retry-After": "60"})
 
-    client = clients_mod.authenticate(db, credentials.credentials if credentials else None)
+    try:
+        client = clients_mod.authenticate(db, credentials.credentials if credentials else None, ip)
+    except clients_mod.LocationDenied:
+        limiter.register_failure(ip)
+        raise HTTPException(
+            403,
+            "Der Token ist richtig, gilt aber nicht für diesen Standort. "
+            "Der Betreiber des Hosts muss die Adresse des Clients erlauben.",
+        ) from None
     if client is None:
         if credentials is not None:  # ein falscher Token zählt als Fehlversuch
             limiter.register_failure(ip)

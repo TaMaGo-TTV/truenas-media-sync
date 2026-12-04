@@ -31,6 +31,53 @@
   </div>
 </div>
 
+<h2>Standort</h2>
+<div class="card">
+  {% if locations %}
+  <div class="value"><span class="dot dot-ok"></span> Nur von diesen Adressen erlaubt</div>
+  <ul class="plain">
+    {% for loc in locations %}
+    <li>
+      <code>{{ loc.entry }}</code>
+      <form method="post" action="/clients/{{ client.id }}/locations/{{ loc.id }}/delete" style="display:inline">
+        <button class="btn" type="submit">Entfernen</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="muted">Wer den Token hat, aber von einer anderen Adresse kommt, wird abgewiesen.
+    Entfernst du alle Einträge, gilt der Token wieder von überall.</div>
+  {% else %}
+  <div class="value"><span class="dot dot-wait"></span> Keine Einschränkung</div>
+  <div class="muted">Der Token gilt von jeder Adresse. Sobald du einen Eintrag hinzufügst, darf sich der Client nur noch von den eingetragenen Adressen melden.</div>
+  {% endif %}
+  <div class="muted">
+    Zuletzt gesehene Adresse: {% if client.last_ip %}<code>{{ client.last_ip }}</code>{% else %}noch keine{% endif %}
+  </div>
+  {% if client.blocked_ip and client.location_count %}
+  <div class="muted">
+    Zuletzt abgewiesen: <code>{{ client.blocked_ip }}</code> ({{ client.blocked_at|localtime }})
+  </div>
+  {% endif %}
+  {% if blocked_offer %}
+  <form method="post" action="/clients/{{ client.id }}/locations">
+    <input type="hidden" name="entry" value="{{ blocked_offer }}">
+    <button class="btn btn-primary" type="submit">Diese Adresse erlauben ({{ blocked_offer }})</button>
+  </form>
+  {% elif client.last_ip and not client.location_count %}
+  <form method="post" action="/clients/{{ client.id }}/locations">
+    <input type="hidden" name="entry" value="{{ client.last_ip }}">
+    <button class="btn" type="submit">Nur die zuletzt gesehene Adresse erlauben</button>
+  </form>
+  {% endif %}
+  <form method="post" action="/clients/{{ client.id }}/locations">
+    <label for="entry">Adresse, Netz oder Name hinzufügen</label>
+    <input id="entry" name="entry" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+           placeholder="z. B. meinclient.example.org oder 203.0.113.7">
+    <button class="btn" type="submit">Hinzufügen</button>
+  </form>
+</div>
+
 <h2>Freigaben</h2>
 <form method="post" action="/clients/{{ client.id }}/shares">
   {% include "host/_share_checks.html" %}

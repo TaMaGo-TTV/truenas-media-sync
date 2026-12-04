@@ -5,6 +5,7 @@ import secrets
 import sqlite3
 from dataclasses import dataclass
 
+from app.host import locations
 from app.host.shares import MAX_NAME_LENGTH, Share
 
 TOKEN_PREFIX = "tms_"
@@ -12,6 +13,14 @@ TOKEN_PREFIX = "tms_"
 
 class ClientError(ValueError):
     """Fehler mit einer Meldung, die dem Benutzer direkt angezeigt werden darf."""
+
+
+class LocationDenied(Exception):
+    """Der Token ist gültig, die Anfrage kommt aber nicht von einer erlaubten Adresse."""
+
+    def __init__(self, client: "Client") -> None:
+        super().__init__(client.name)
+        self.client = client
 
 
 @dataclass(frozen=True)
@@ -24,6 +33,10 @@ class Client:
     revoked_at: str | None
     last_seen_at: str | None
     share_count: int = 0
+    location_count: int = 0
+    last_ip: str | None = None
+    blocked_ip: str | None = None
+    blocked_at: str | None = None
 
     @property
     def active(self) -> bool:
@@ -53,11 +66,16 @@ def _from_row(row: sqlite3.Row) -> Client:
         revoked_at=row["revoked_at"],
         last_seen_at=row["last_seen_at"],
         share_count=row["share_count"] if "share_count" in keys else 0,
+        location_count=row["location_count"] if "location_count" in keys else 0,
+        last_ip=row["last_ip"],
+        blocked_ip=row["blocked_ip"],
+        blocked_at=row["blocked_at"],
     )
 
 
 _SELECT = (
-    "SELECT c.*, (SELECT COUNT(*) FROM client_shares cs WHERE cs.client_id = c.id) AS share_count "
+    "SELECT c.*, (SELECT COUNT(*) FROM client_shares cs WHERE cs.client_id = c.id) AS share_count, "
+    "(SELECT COUNT(*) FROM client_locations cl WHERE cl.client_id = c.id) AS location_count "
     "FROM clients c"
 )
 
@@ -165,8 +183,41 @@ def delete_client(conn: sqlite3.Connection, client_id: int) -> bool:
     return cur.rowcount > 0
 
 
-def authenticate(conn: sqlite3.Connection, token: str | None) -> Client | None:
-    """Gibt den Client zu einem gültigen, nicht widerrufenen Token zurück, sonst None."""
+def list_locations(conn: sqlite3.Connection, client_id: int) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT id, entry, created_at FROM client_locations WHERE client_id = ? ORDER BY id", (client_id,)
+    ).fetchall()
+
+
+def add_location(conn: sqlite3.Connection, client_id: int, text: str) -> str:
+    """Erlaubt einen weiteren Standort. Gibt den Eintrag in einheitlicher Schreibweise zurück."""
+    entry = locations.normalize_entry(text)
+    existing = [r["entry"] for r in list_locations(conn, client_id)]
+    if entry in existing:
+        raise ClientError("Diesen Eintrag gibt es schon.")
+    if len(existing) >= locations.MAX_ENTRIES:
+        raise ClientError(f"Mehr als {locations.MAX_ENTRIES} Einträge pro Client sind nicht möglich.")
+    conn.execute("INSERT INTO client_locations (client_id, entry) VALUES (?, ?)", (client_id, entry))
+    conn.commit()
+    return entry
+
+
+def remove_location(conn: sqlite3.Connection, client_id: int, location_id: int) -> bool:
+    cur = conn.execute(
+        "DELETE FROM client_locations WHERE id = ? AND client_id = ?", (location_id, client_id)
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def location_allowed(conn: sqlite3.Connection, client_id: int, ip: str) -> bool:
+    entries = [r["entry"] for r in list_locations(conn, client_id)]
+    return locations.is_allowed(entries, ip)
+
+
+def authenticate(conn: sqlite3.Connection, token: str | None, ip: str | None = None) -> Client | None:
+    """Gibt den Client zu einem gültigen, nicht widerrufenen Token zurück, sonst None.
+    Mit `ip` wird zusätzlich die Standort-Bindung geprüft (LocationDenied, wenn die Adresse nicht erlaubt ist)."""
     token = (token or "").strip()
     if not token:
         return None
@@ -175,6 +226,15 @@ def authenticate(conn: sqlite3.Connection, token: str | None) -> Client | None:
     ).fetchone()
     if row is None:
         return None
-    conn.execute("UPDATE clients SET last_seen_at = datetime('now') WHERE id = ?", (row["id"],))
+    if ip is not None and not location_allowed(conn, row["id"], ip):
+        conn.execute(
+            "UPDATE clients SET blocked_ip = ?, blocked_at = datetime('now') WHERE id = ?", (ip[:64], row["id"])
+        )
+        conn.commit()
+        raise LocationDenied(_from_row(row))
+    conn.execute(
+        "UPDATE clients SET last_seen_at = datetime('now'), last_ip = COALESCE(?, last_ip) WHERE id = ?",
+        (ip[:64] if ip else None, row["id"]),
+    )
     conn.commit()
     return get_client(conn, row["id"])

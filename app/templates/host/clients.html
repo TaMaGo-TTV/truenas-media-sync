@@ -14,6 +14,7 @@
     <div class="muted">
       {% if c.last_seen_at %}Zuletzt verbunden: {{ c.last_seen_at|localtime }}{% else %}Noch nie verbunden{% endif %}
     </div>
+    <div class="muted">{% if c.location_count %}Standort gebunden ({{ c.location_count }}){% else %}Standort: überall erlaubt{% endif %}</div>
     <div class="muted">{{ c.share_count }} Freigabe{{ "n" if c.share_count != 1 }}</div>
     <a class="btn btn-block" href="/clients/{{ c.id }}">Verwalten</a>
   </div>

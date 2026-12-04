@@ -650,6 +650,8 @@ class SyncEngine:
             status = response.status_code
             if status == 401:
                 raise AuthFailed("Der Host lehnt den Token ab (falsch oder widerrufen). Bitte in den Einstellungen prüfen.")
+            if status == 403:
+                raise AuthFailed(conn_mod.LOCATION_DENIED)
             if status == 404:
                 raise _Skip("Beim Host nicht (mehr) vorhanden oder noch nicht fertig. Kommt beim nächsten Sync wieder dran.")
             if status == 409:

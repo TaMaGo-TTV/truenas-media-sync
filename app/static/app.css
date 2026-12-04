@@ -182,3 +182,6 @@ ul.help li { margin-bottom: .4rem; }
 .tab.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .row.event { display: flex; align-items: flex-start; gap: .75rem; padding: .6rem 1rem; }
 .row.event .dot { margin-top: .5rem; flex: none; }
+
+ul.plain { list-style: none; padding: 0; margin: .5rem 0; }
+ul.plain li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .35rem 0; }
