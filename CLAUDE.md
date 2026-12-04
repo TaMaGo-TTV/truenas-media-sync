@@ -103,7 +103,8 @@ app/
   web.py           # Templates, Menü, /login und /logout (beide Rollen)
   api/health.py    # GET /api/health (beide Rollen, ohne Login)
   host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash),
-                   #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit)
+                   #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
+                   #       clients.py (Clients, Tokens), client_routes.py (Seiten), api.py (Bearer-API)
   client/          # Client: routes.py (Dashboard, mehr folgt)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
@@ -139,10 +140,14 @@ docker-compose.yml # Beispiel-Stack für Portainer
   Fällt zurück auf Abfrage alle 60 s, wenn die Überwachung nicht klappt. Sieht nur Änderungen über dieses
   System (SMB/NFS/Apps), nicht `zfs receive`/Rollback; dafür bleibt der Scan im Intervall. Der erste Scan
   ist immer manuell; nach „Abbrechen“ sind automatische Scans 10 Min. pausiert
+- Clients und Tokens (Host): fertig. Client anlegen, Token wird nur einmal angezeigt und nur als
+  SHA-256-Wert gespeichert, neuer Token (alter ungültig), Widerruf, Freigaben je Client zuweisen.
+  API-Anmeldung per `Authorization: Bearer <Token>`; `GET /api/me` zeigt Client und erlaubte Freigaben.
+  Falsche Tokens: nach 10 Fehlversuchen pro IP 1 Minute Sperre
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- Nächste Schritte laut Bauplan: Clients und Tokens, API (Manifest, Datei-Download), dann die Client-Seite
+- Nächste Schritte laut Bauplan: API (`/api/manifest`, `/api/file` mit Range), dann die Client-Seite
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`

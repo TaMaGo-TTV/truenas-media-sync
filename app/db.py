@@ -16,6 +16,26 @@ CREATE TABLE IF NOT EXISTS shares (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Clients, die vom Host Dateien holen dürfen. Der Token selbst wird nie gespeichert,
+-- nur sein SHA-256-Wert (der Token ist ein langer Zufallswert, Salz ist nicht nötig).
+CREATE TABLE IF NOT EXISTS clients (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    token_hash       TEXT NOT NULL UNIQUE,
+    token_hint       TEXT NOT NULL,
+    created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    token_created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    revoked_at       TEXT,
+    last_seen_at     TEXT
+);
+
+-- Welche Freigaben ein Client sehen darf.
+CREATE TABLE IF NOT EXISTS client_shares (
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+    share_id  INTEGER NOT NULL REFERENCES shares(id) ON DELETE CASCADE,
+    PRIMARY KEY (client_id, share_id)
+);
+
 -- Index der Dateien in den Freigaben (Pfad relativ zur Freigabe).
 -- hash = NULL heißt: Prüfsumme noch nicht berechnet oder Datei seit dem letzten Mal geändert.
 CREATE TABLE IF NOT EXISTS files (

@@ -53,7 +53,11 @@ templates.env.filters["number"] = number
 
 # (Beschriftung, Adresse, Icon) je Rolle. Neue Seiten kommen mit ihren Features dazu.
 NAV = {
-    "host": [("Dashboard", "/", "home"), ("Freigaben", "/shares", "folder")],
+    "host": [
+        ("Dashboard", "/", "home"),
+        ("Freigaben", "/shares", "folder"),
+        ("Clients", "/clients", "users"),
+    ],
     "client": [("Dashboard", "/", "home")],
 }
 ROLE_LABEL = {"host": "Host", "client": "Client"}

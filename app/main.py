@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settle_seconds=settings.watch_settle_seconds,
         )
     app.state.login_limiter = LoginLimiter()
+    app.state.api_limiter = LoginLimiter(max_failures=10)  # falsche Tokens
 
     app.add_middleware(
         SessionMiddleware,

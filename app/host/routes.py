@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from app.auth import require_login
 from app.db import get_db
+from app.host import clients as clients_mod
 from app.host import indexer as indexer_mod
 from app.host import shares as shares_mod
 from app.host.shares import ShareError
@@ -37,6 +38,7 @@ def dashboard(request: Request, db: sqlite3.Connection = Depends(get_db)):
         request,
         "host/dashboard.html",
         share_count=len(shares_mod.list_shares(db)),
+        clients=clients_mod.list_clients(db),
         data_ok=settings.data_dir.is_dir(),
         data_dir=str(settings.data_dir),
         **_scan_context(request, db),

@@ -21,6 +21,15 @@
     <div class="muted"><a href="/shares">verwalten</a></div>
   </div>
   <div class="card">
+    <div class="label">Clients</div>
+    {% set active = clients|selectattr("active")|list %}
+    <div class="value">{{ active|length }}</div>
+    <div class="muted">
+      {% if clients|length > active|length %}{{ clients|length - active|length }} widerrufen · {% endif %}
+      <a href="/clients">verwalten</a>
+    </div>
+  </div>
+  <div class="card">
     <div class="label">Dateien im Index</div>
     <div class="value">{{ totals.files|number }}</div>
     <div class="muted">{{ totals.bytes|filesize }}</div>

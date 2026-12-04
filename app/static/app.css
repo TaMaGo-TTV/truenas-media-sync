@@ -83,7 +83,7 @@ code { background: var(--bg); padding: .1rem .35rem; border-radius: 4px; }
 
 /* Formulare und Buttons: mindestens 44 px hoch */
 label { display: block; font-weight: 600; margin-bottom: .25rem; }
-input[type="text"], input[type="password"] {
+input[type="text"], input[type="password"], textarea {
   width: 100%; min-height: 44px; padding: .5rem .75rem; margin-bottom: 1rem;
   background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
   font: inherit;
@@ -126,3 +126,14 @@ input[type="text"], input[type="password"] {
 /* Fortschrittsbalken */
 .bar { height: 12px; background: var(--border); border-radius: 6px; overflow: hidden; margin: .5rem 0; }
 .bar > div { height: 100%; background: var(--run); transition: width .4s; }
+
+/* Clients: Auswahllisten, Knopfreihen */
+h2 { font-size: 1.1rem; margin: 1.25rem 0 .5rem; }
+.mono { font-family: ui-monospace, monospace; font-size: .95rem; }
+textarea.token { resize: none; word-break: break-all; line-height: 1.4; }
+.btn-block { display: flex; width: 100%; margin-top: .75rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+.actions form { margin: 0; }
+.actions .btn-danger { margin-top: 0; }
+.list .row.check { cursor: pointer; font-weight: 400; margin: 0; }
+.row.check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--accent); }

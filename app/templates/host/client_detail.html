@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block content %}
+<h1>{{ client.name }}</h1>
+
+<div class="card">
+  <div class="label">Token</div>
+  <div class="value">
+    {% if client.active %}<span class="dot dot-ok"></span> aktiv{% else %}<span class="dot dot-error"></span> widerrufen{% endif %}
+  </div>
+  <div class="muted">
+    endet auf …{{ client.token_hint }} · erzeugt {{ client.token_created_at|localtime }}
+    {% if client.revoked_at %}· widerrufen {{ client.revoked_at|localtime }}{% endif %}
+  </div>
+  <div class="muted">
+    {% if client.last_seen_at %}Zuletzt verbunden: {{ client.last_seen_at|localtime }}{% else %}Noch nie verbunden{% endif %}
+  </div>
+  <div class="actions">
+    <form method="post" action="/clients/{{ client.id }}/token"
+          data-confirm="Neuen Token erzeugen? Der bisherige Token funktioniert danach nicht mehr."
+          onsubmit="return confirm(this.dataset.confirm);">
+      <button class="btn" type="submit">Neuen Token erzeugen</button>
+    </form>
+    {% if client.active %}
+    <form method="post" action="/clients/{{ client.id }}/revoke"
+          data-confirm="Token widerrufen? Der Client kann sich danach nicht mehr verbinden."
+          onsubmit="return confirm(this.dataset.confirm);">
+      <button class="btn btn-danger" type="submit">Token widerrufen</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<h2>Freigaben</h2>
+<form method="post" action="/clients/{{ client.id }}/shares">
+  {% include "host/_share_checks.html" %}
+  {% if shares %}<button class="btn btn-primary btn-wide" type="submit">Freigaben speichern</button>{% endif %}
+</form>
+
+<h2>Client löschen</h2>
+<form method="post" action="/clients/{{ client.id }}/delete"
+      data-confirm="Client „{{ client.name }}“ löschen? Sein Token funktioniert danach nicht mehr."
+      onsubmit="return confirm(this.dataset.confirm);">
+  <button class="btn btn-danger" type="submit">Client löschen</button>
+</form>
+<p><a href="/clients">Zurück zur Liste</a></p>
+{% endblock %}
