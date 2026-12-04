@@ -32,6 +32,8 @@ class Settings:
     # Host: Adresse, unter der Clients (z. B. über das VPN) den Host erreichen. Wird beim neuen Token
     # angezeigt, statt der Adresse aus der Browserzeile.
     public_url: str | None = None
+    # Weboberfläche auch aus dem Internet erlauben. Standard: nein, nur Heimnetz/VPN (Schnittstelle /api/ immer).
+    ui_allow_public: bool = False
 
 
 def _parse_bool(name: str, default: bool) -> bool:
@@ -78,4 +80,5 @@ def load_settings() -> Settings:
         hash_workers=int(_parse_number("HASH_WORKERS", 0)),
         min_free_gb=_parse_number("MIN_FREE_GB", 1.0),
         public_url=(os.environ.get("PUBLIC_URL", "").strip().rstrip("/") or None),
+        ui_allow_public=_parse_bool("UI_ALLOW_PUBLIC", False),
     )

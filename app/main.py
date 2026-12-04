@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__, web
+from app.netutil import PrivateUiOnly
 from app.api import health
 from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
 from app.config import Settings, load_settings
@@ -73,6 +74,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same_site="lax",
         https_only=False,  # Zugriff im Heimnetz läuft meist über http
     )
+
+    # Zuletzt hinzugefügt = ganz außen: Anfragen aus dem Internet erreichen die Oberfläche gar nicht erst.
+    app.add_middleware(PrivateUiOnly, allow_public=settings.ui_allow_public)
 
     @app.exception_handler(NotAuthenticated)
     async def _to_login(request: Request, exc: NotAuthenticated):

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app import __version__
+from app import __version__, netutil
 from app.auth import check_password
 
 BASE_DIR = Path(__file__).parent
@@ -141,7 +141,7 @@ def login_page(request: Request):
 def login(request: Request, password: str = Form("")):
     settings = request.app.state.settings
     limiter = request.app.state.login_limiter
-    client_ip = request.client.host if request.client else "unbekannt"
+    client_ip = netutil.client_ip(request)
 
     if not settings.admin_password:
         return render(request, "login.html", 503, no_password=True, bare=True)
