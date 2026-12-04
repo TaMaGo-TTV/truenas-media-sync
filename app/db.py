@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS scan_runs (
     changed_files INTEGER NOT NULL DEFAULT 0,
     removed_files INTEGER NOT NULL DEFAULT 0,
     hashed        INTEGER NOT NULL DEFAULT 0,
-    error         TEXT
+    error         TEXT,
+    reason        TEXT
 );
 """
 
@@ -56,7 +57,20 @@ def connect(config_dir: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA busy_timeout = 30000")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _add_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    """Ergänzt eine Spalte in einer bereits bestehenden Tabelle (frühere Version der App)."""
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        conn.commit()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    _add_column(conn, "scan_runs", "reason", "TEXT")
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:

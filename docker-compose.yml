@@ -13,6 +13,8 @@ services:
       ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
       # SCAN_INTERVAL_HOURS: 24   # automatischer Scan alle X Stunden (0 = nur manuell)
       # HASH_FILES: 1             # 0 = nur Dateiliste, keine Prüfsummen
+      # WATCH_CHANGES: 1          # 0 = nicht automatisch scannen, wenn neue Dateien ankommen
+      # WATCH_SETTLE_SECONDS: 60  # so lange Ruhe abwarten, bevor gescannt wird
     ports:
       - "8080:8000"
     volumes:

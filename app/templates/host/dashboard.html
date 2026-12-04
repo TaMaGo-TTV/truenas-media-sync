@@ -40,6 +40,27 @@
     <div class="value">{% if interval_hours > 0 %}alle {{ interval_hours|round(1)|string|replace(".0", "") }} Std.{% else %}aus{% endif %}</div>
     <div class="muted">beginnt nach dem ersten manuellen Scan</div>
   </div>
+  <div class="card">
+    <div class="label">Neue Dateien erkennen</div>
+    {% if not watch.enabled %}
+    <div class="value"><span class="dot dot-wait"></span> ausgeschaltet</div>
+    <div class="muted">Variable WATCH_CHANGES = 0</div>
+    {% elif watch.mode == "aktiv" %}
+    <div class="value"><span class="dot dot-ok"></span> aktiv</div>
+    <div class="muted">{{ watch.watched }} Freigabe{{ "n" if watch.watched != 1 }} überwacht · Scan nach {{ watch.settle_seconds }} s Ruhe</div>
+    {% elif watch.mode == "abfrage" %}
+    <div class="value"><span class="dot dot-wait"></span> eingeschränkt</div>
+    <div class="muted">{{ watch.message }}</div>
+    {% elif watch.mode == "fehler" %}
+    <div class="value"><span class="dot dot-error"></span> Fehler</div>
+    <div class="muted">{{ watch.message }}</div>
+    {% else %}
+    <div class="value"><span class="dot dot-wait"></span> {{ watch.mode }}</div>
+    {% endif %}
+    {% for p in watch.pending %}
+    <div class="muted">Änderung in „{{ p.name }}“, Scan startet nach Ruhe ({{ p.seconds }} s seit der letzten)</div>
+    {% endfor %}
+  </div>
 </div>
 
 <div class="card">

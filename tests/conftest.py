@@ -50,3 +50,36 @@ def logged_in(make_client):
     c = make_client("host")
     assert c.post("/login", data={"password": PASSWORD}).status_code == 303
     return c
+
+
+# --- Indexer-Tests: Datenordner mit zwei Freigaben ---
+from app.db import connect  # noqa: E402
+from app.host import shares as sh  # noqa: E402
+from app.host.indexer import Indexer  # noqa: E402
+
+
+@pytest.fixture
+def lib(tmp_path: Path):
+    """Datenordner mit zwei Freigaben und ein paar Dateien."""
+    data = tmp_path / "data"
+    (data / "Animes" / "Serie A").mkdir(parents=True)
+    (data / "Filme").mkdir()
+    (data / "Animes" / "Serie A" / "e01.mkv").write_bytes(b"episode eins")
+    (data / "Animes" / "Serie A" / "e02.mkv").write_bytes(b"episode zwei!")
+    (data / "Animes" / "poster.jpg").write_bytes(b"bild")
+    (data / "Filme" / "film.mkv").write_bytes(b"ein film")
+    return data
+
+
+@pytest.fixture
+def setup(tmp_path: Path, lib: Path):
+    config = tmp_path / "config"
+    conn = connect(config)
+    sh.add_share(conn, lib, "Animes", "Animes")
+    sh.add_share(conn, lib, "Filme", "Filme")
+    conn.close()
+
+    def make(**kwargs) -> Indexer:
+        return Indexer(config, lib, **kwargs)
+
+    return config, lib, make
