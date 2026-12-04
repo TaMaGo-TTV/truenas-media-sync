@@ -16,11 +16,11 @@ from app.auth import check_password
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
-_SIZE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
+_SIZE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
 
 
 def filesize(value) -> str:
-    """1536 -> "1,5 KiB" (1024er-Schritte wie bei TrueNAS)."""
+    """1536 -> "1,5 KB" (Umrechnung in 1024er-Schritten, wie TrueNAS sie rechnet)."""
     number = float(value or 0)
     unit = 0
     while number >= 1024 and unit < len(_SIZE_UNITS) - 1:
@@ -53,7 +53,11 @@ templates.env.filters["number"] = number
 
 # (Beschriftung, Adresse, Icon) je Rolle. Neue Seiten kommen mit ihren Features dazu.
 NAV = {
-    "host": [("Dashboard", "/", "home"), ("Freigaben", "/shares", "folder")],
+    "host": [
+        ("Dashboard", "/", "home"),
+        ("Freigaben", "/shares", "folder"),
+        ("Clients", "/clients", "users"),
+    ],
     "client": [("Dashboard", "/", "home")],
 }
 ROLE_LABEL = {"host": "Host", "client": "Client"}

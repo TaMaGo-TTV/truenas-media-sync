@@ -9,6 +9,7 @@
   </div>
   {% if progress.phase == "scan" %}
   <p class="muted">
+    {% if progress.reason and progress.reason != "manuell" %}{{ progress.reason }} · {% endif %}
     {% if progress.share %}Freigabe „{{ progress.share }}“ · {% endif %}
     {{ progress.files_seen|number }} Dateien gefunden ({{ progress.bytes_seen|filesize }})
   </p>
@@ -26,7 +27,7 @@
     {% else %}<span class="dot dot-wait"></span> Scan unterbrochen (Neustart){% endif %}
   </div>
   <p class="muted">
-    Gestartet am {{ last.started_at|localtime }} ·
+    Gestartet am {{ last.started_at|localtime }}{% if last.reason %} ({{ last.reason }}){% endif %} ·
     {{ last.files_seen|number }} Dateien gesehen ·
     {{ last.new_files|number }} neu · {{ last.changed_files|number }} geändert ·
     {{ last.removed_files|number }} entfernt · {{ last.hashed|number }} Prüfsummen

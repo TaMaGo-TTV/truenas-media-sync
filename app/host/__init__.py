@@ -1,5 +1,12 @@
-"""Host-Rolle: Freigaben (Indexer, Clients und API folgen in eigenen Features)."""
+"""Host-Rolle: Freigaben, Indexer, Änderungserkennung, Clients, API."""
 
-from app.host.routes import router
+from fastapi import APIRouter
+
+from app.host import api, client_routes, routes
+
+router = APIRouter()
+router.include_router(routes.router)
+router.include_router(client_routes.router)
+router.include_router(api.router)
 
 __all__ = ["router"]

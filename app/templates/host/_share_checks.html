@@ -1,0 +1,13 @@
+{# Auswahl der Freigaben als Checkboxen. Erwartet: shares, selected #}
+{% if shares %}
+<div class="card list">
+  {% for s in shares %}
+  <label class="row check">
+    <input type="checkbox" name="share_ids" value="{{ s.id }}" {% if s.id in selected %}checked{% endif %}>
+    <span>{{ s.name }}</span>
+  </label>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">Es gibt noch keine Freigabe. <a href="/shares/new">Freigabe anlegen</a></p>
+{% endif %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Clients{% endblock %}
+{% block content %}
+<h1>Clients</h1>
+{% if clients %}
+<div class="grid">
+  {% for c in clients %}
+  <div class="card">
+    <div class="value">{{ c.name }}</div>
+    <div>
+      {% if c.active %}<span class="dot dot-ok"></span> Token aktiv{% else %}<span class="dot dot-error"></span> Token widerrufen{% endif %}
+      <span class="muted">· endet auf …{{ c.token_hint }}</span>
+    </div>
+    <div class="muted">
+      {% if c.last_seen_at %}Zuletzt verbunden: {{ c.last_seen_at|localtime }}{% else %}Noch nie verbunden{% endif %}
+    </div>
+    <div class="muted">{{ c.share_count }} Freigabe{{ "n" if c.share_count != 1 }}</div>
+    <a class="btn btn-block" href="/clients/{{ c.id }}">Verwalten</a>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p>Noch kein Client. Lege einen an, um einen Token für ihn zu bekommen.</p></div>
+{% endif %}
+<div class="cta-bar">
+  <a class="btn btn-primary btn-wide" href="/clients/new">Neuer Client</a>
+</div>
+{% endblock %}

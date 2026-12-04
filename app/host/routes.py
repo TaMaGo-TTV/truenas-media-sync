@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from app.auth import require_login
 from app.db import get_db
+from app.host import clients as clients_mod
 from app.host import indexer as indexer_mod
 from app.host import shares as shares_mod
 from app.host.shares import ShareError
@@ -26,6 +27,7 @@ def _scan_context(request: Request, db: sqlite3.Connection) -> dict:
         "hash_percent": percent,
         "hash_files": indexer.hash_files,
         "interval_hours": indexer.interval_hours,
+        "watch": indexer.watch_status(db),
     }
 
 
@@ -36,6 +38,7 @@ def dashboard(request: Request, db: sqlite3.Connection = Depends(get_db)):
         request,
         "host/dashboard.html",
         share_count=len(shares_mod.list_shares(db)),
+        clients=clients_mod.list_clients(db),
         data_ok=settings.data_dir.is_dir(),
         data_dir=str(settings.data_dir),
         **_scan_context(request, db),
@@ -125,6 +128,7 @@ def share_create(
         share = shares_mod.add_share(db, settings.data_dir, name, path)
     except ShareError as exc:
         return _browse(request, path, name=name, error=str(exc), status=400)
+    request.app.state.indexer.refresh_watcher()
     flash(request, f"Freigabe „{share.name}“ wurde angelegt.")
     return RedirectResponse("/shares", status_code=303)
 
@@ -132,6 +136,7 @@ def share_create(
 @router.post("/shares/{share_id}/delete")
 def share_delete(request: Request, share_id: int, db: sqlite3.Connection = Depends(get_db)):
     if shares_mod.delete_share(db, share_id):
+        request.app.state.indexer.refresh_watcher()
         flash(request, "Freigabe wurde entfernt. Die Dateien bleiben unverändert.")
     else:
         flash(request, "Diese Freigabe gibt es nicht mehr.", "error")

@@ -20,6 +20,10 @@ class Settings:
     # Prüfsummen (xxhash) berechnet werden.
     scan_interval_hours: float = 24.0
     hash_files: bool = True
+    # Änderungserkennung: bei neuen Dateien automatisch scannen, sobald so viele
+    # Sekunden Ruhe war (damit ein laufender Upload erst fertig wird).
+    watch_changes: bool = True
+    watch_settle_seconds: float = 60.0
 
 
 def _parse_bool(name: str, default: bool) -> bool:
@@ -33,7 +37,7 @@ def _parse_bool(name: str, default: bool) -> bool:
     raise RuntimeError(f"Umgebungsvariable {name} muss 1 oder 0 sein, ist aber: {raw!r}")
 
 
-def _parse_hours(name: str, default: float) -> float:
+def _parse_number(name: str, default: float) -> float:
     raw = os.environ.get(name, "").strip().replace(",", ".")
     if not raw:
         return default
@@ -59,6 +63,8 @@ def load_settings() -> Settings:
         data_dir=Path(os.environ.get("DATA_DIR", "/data")),
         admin_password=os.environ.get("ADMIN_PASSWORD") or None,
         secret_key=os.environ.get("SECRET_KEY") or None,
-        scan_interval_hours=_parse_hours("SCAN_INTERVAL_HOURS", 24.0),
+        scan_interval_hours=_parse_number("SCAN_INTERVAL_HOURS", 24.0),
         hash_files=_parse_bool("HASH_FILES", True),
+        watch_changes=_parse_bool("WATCH_CHANGES", True),
+        watch_settle_seconds=_parse_number("WATCH_SETTLE_SECONDS", 60.0),
     )

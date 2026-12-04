@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Neuer Client{% endblock %}
+{% block content %}
+<h1>Neuer Client</h1>
+{% if error %}<div class="notice notice-error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/clients">
+  <div class="card">
+    <label for="name">Name des Clients</label>
+    <input id="name" name="name" type="text" value="{{ name }}" maxlength="60" required
+           placeholder="z. B. TrueNAS bei Papa">
+    <p class="muted">Der Name hilft dir nur, den Client wiederzuerkennen.</p>
+  </div>
+  <h2>Diese Freigaben darf er sehen</h2>
+  {% include "host/_share_checks.html" %}
+  <button class="btn btn-primary btn-wide" type="submit">Client anlegen und Token erzeugen</button>
+</form>
+<p><a href="/clients">Zurück zur Liste</a></p>
+{% endblock %}

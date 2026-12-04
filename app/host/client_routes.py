@@ -1,0 +1,122 @@
+"""Host: Clients verwalten (anlegen, Token erzeugen/widerrufen, Freigaben zuweisen)."""
+
+import sqlite3
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import RedirectResponse
+
+from app.auth import require_login
+from app.db import get_db
+from app.host import clients as clients_mod
+from app.host import shares as shares_mod
+from app.host.clients import ClientError
+from app.web import flash, render
+
+router = APIRouter(tags=["clients"], dependencies=[Depends(require_login)], include_in_schema=False)
+
+
+def _missing(request: Request) -> RedirectResponse:
+    flash(request, "Diesen Client gibt es nicht (mehr).", "error")
+    return RedirectResponse("/clients", status_code=303)
+
+
+def _token_page(request: Request, client, token: str, created: bool):
+    """Zeigt den Token. Er wird nirgends gespeichert und danach nie wieder angezeigt."""
+    return render(
+        request,
+        "host/client_token.html",
+        client=client,
+        token=token,
+        created=created,
+        host_url=str(request.base_url).rstrip("/"),
+    )
+
+
+@router.get("/clients")
+def clients_page(request: Request, db: sqlite3.Connection = Depends(get_db)):
+    return render(request, "host/clients.html", clients=clients_mod.list_clients(db))
+
+
+@router.get("/clients/new")
+def client_new(request: Request, db: sqlite3.Connection = Depends(get_db)):
+    return render(
+        request, "host/client_new.html", shares=shares_mod.list_shares(db), name="", selected=set()
+    )
+
+
+@router.post("/clients")
+def client_create(
+    request: Request,
+    name: str = Form(""),
+    share_ids: list[int] = Form([]),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    try:
+        client, token = clients_mod.create_client(db, name, share_ids)
+    except ClientError as exc:
+        return render(
+            request,
+            "host/client_new.html",
+            status_code=400,
+            shares=shares_mod.list_shares(db),
+            name=name,
+            selected=set(share_ids),
+            error=str(exc),
+        )
+    return _token_page(request, client, token, created=True)
+
+
+@router.get("/clients/{client_id}")
+def client_detail(request: Request, client_id: int, db: sqlite3.Connection = Depends(get_db)):
+    client = clients_mod.get_client(db, client_id)
+    if client is None:
+        return _missing(request)
+    return render(
+        request,
+        "host/client_detail.html",
+        client=client,
+        shares=shares_mod.list_shares(db),
+        selected=clients_mod.assigned_share_ids(db, client_id),
+    )
+
+
+@router.post("/clients/{client_id}/shares")
+def client_set_shares(
+    request: Request,
+    client_id: int,
+    share_ids: list[int] = Form([]),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    if clients_mod.get_client(db, client_id) is None:
+        return _missing(request)
+    try:
+        clients_mod.set_shares(db, client_id, share_ids)
+        flash(request, "Freigaben wurden gespeichert.")
+    except ClientError as exc:
+        flash(request, str(exc), "error")
+    return RedirectResponse(f"/clients/{client_id}", status_code=303)
+
+
+@router.post("/clients/{client_id}/token")
+def client_new_token(request: Request, client_id: int, db: sqlite3.Connection = Depends(get_db)):
+    token = clients_mod.rotate_token(db, client_id)
+    if token is None:
+        return _missing(request)
+    return _token_page(request, clients_mod.get_client(db, client_id), token, created=False)
+
+
+@router.post("/clients/{client_id}/revoke")
+def client_revoke(request: Request, client_id: int, db: sqlite3.Connection = Depends(get_db)):
+    if clients_mod.get_client(db, client_id) is None:
+        return _missing(request)
+    clients_mod.revoke_token(db, client_id)
+    flash(request, "Token wurde widerrufen. Der Client kann sich nicht mehr verbinden.")
+    return RedirectResponse(f"/clients/{client_id}", status_code=303)
+
+
+@router.post("/clients/{client_id}/delete")
+def client_delete(request: Request, client_id: int, db: sqlite3.Connection = Depends(get_db)):
+    if clients_mod.delete_client(db, client_id):
+        flash(request, "Client wurde gelöscht.")
+        return RedirectResponse("/clients", status_code=303)
+    return _missing(request)

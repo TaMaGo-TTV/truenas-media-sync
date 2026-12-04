@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-import xxhash
 
 from app.config import load_settings
 from app.db import connect
@@ -13,52 +12,7 @@ from app.host import indexer as idx
 from app.host import shares as sh
 from app.host.indexer import Indexer
 from tests.conftest import PASSWORD
-
-
-def xxh(data: bytes) -> str:
-    return xxhash.xxh3_64(data).hexdigest()
-
-
-@pytest.fixture
-def lib(tmp_path: Path):
-    """Datenordner mit zwei Freigaben und ein paar Dateien."""
-    data = tmp_path / "data"
-    (data / "Animes" / "Serie A").mkdir(parents=True)
-    (data / "Filme").mkdir()
-    (data / "Animes" / "Serie A" / "e01.mkv").write_bytes(b"episode eins")
-    (data / "Animes" / "Serie A" / "e02.mkv").write_bytes(b"episode zwei!")
-    (data / "Animes" / "poster.jpg").write_bytes(b"bild")
-    (data / "Filme" / "film.mkv").write_bytes(b"ein film")
-    return data
-
-
-@pytest.fixture
-def setup(tmp_path: Path, lib: Path):
-    config = tmp_path / "config"
-    conn = connect(config)
-    sh.add_share(conn, lib, "Animes", "Animes")
-    sh.add_share(conn, lib, "Filme", "Filme")
-    conn.close()
-
-    def make(**kwargs) -> Indexer:
-        return Indexer(config, lib, **kwargs)
-
-    return config, lib, make
-
-
-def rows(config: Path):
-    conn = connect(config)
-    try:
-        return {
-            (r["share_id"], r["path"]): r
-            for r in conn.execute("SELECT * FROM files").fetchall()
-        }
-    finally:
-        conn.close()
-
-
-def by_path(config: Path):
-    return {path: r for (_, path), r in rows(config).items()}
+from tests.helpers import by_path, rows, xxh
 
 
 # --- Scan und Prüfsummen -------------------------------------------------------
@@ -425,9 +379,9 @@ def test_scan_ueber_die_oberflaeche(web):
 
     page = web.get("/").text
     assert "Scan abgeschlossen" in page and "Scan gestartet" in page
-    assert "2,0 KiB" in page
+    assert "2,0 KB" in page
     assert "100 %" in page
-    assert "1 Dateien · 2,0 KiB" in web.get("/shares").text
+    assert "1 Dateien · 2,0 KB" in web.get("/shares").text
 
 
 def test_fortschrittskasten_und_abbrechen(web):
@@ -450,8 +404,8 @@ def test_fortschrittskasten_und_abbrechen(web):
 def test_hilfsfilter():
     from app.web import filesize, localtime, number
 
-    assert filesize(0) == "0 B" and filesize(1536) == "1,5 KiB"
-    assert filesize(8 * 1024**4) == "8,0 TiB"
+    assert filesize(0) == "0 B" and filesize(1536) == "1,5 KB"
+    assert filesize(8 * 1024**4) == "8,0 TB"
     assert number(1234567) == "1.234.567"
     assert localtime(None) == "–"
     os.environ["TZ"] = "Europe/Berlin"

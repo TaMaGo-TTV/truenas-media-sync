@@ -16,6 +16,26 @@ CREATE TABLE IF NOT EXISTS shares (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Clients, die vom Host Dateien holen dürfen. Der Token selbst wird nie gespeichert,
+-- nur sein SHA-256-Wert (der Token ist ein langer Zufallswert, Salz ist nicht nötig).
+CREATE TABLE IF NOT EXISTS clients (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    token_hash       TEXT NOT NULL UNIQUE,
+    token_hint       TEXT NOT NULL,
+    created_at       TEXT NOT NULL DEFAULT (datetime('now')),
+    token_created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    revoked_at       TEXT,
+    last_seen_at     TEXT
+);
+
+-- Welche Freigaben ein Client sehen darf.
+CREATE TABLE IF NOT EXISTS client_shares (
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+    share_id  INTEGER NOT NULL REFERENCES shares(id) ON DELETE CASCADE,
+    PRIMARY KEY (client_id, share_id)
+);
+
 -- Index der Dateien in den Freigaben (Pfad relativ zur Freigabe).
 -- hash = NULL heißt: Prüfsumme noch nicht berechnet oder Datei seit dem letzten Mal geändert.
 CREATE TABLE IF NOT EXISTS files (
@@ -40,7 +60,8 @@ CREATE TABLE IF NOT EXISTS scan_runs (
     changed_files INTEGER NOT NULL DEFAULT 0,
     removed_files INTEGER NOT NULL DEFAULT 0,
     hashed        INTEGER NOT NULL DEFAULT 0,
-    error         TEXT
+    error         TEXT,
+    reason        TEXT
 );
 """
 
@@ -56,7 +77,20 @@ def connect(config_dir: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA busy_timeout = 30000")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
+
+
+def _add_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    """Ergänzt eine Spalte in einer bereits bestehenden Tabelle (frühere Version der App)."""
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        conn.commit()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    _add_column(conn, "scan_runs", "reason", "TEXT")
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:

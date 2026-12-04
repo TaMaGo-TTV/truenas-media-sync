@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Token{% endblock %}
+{% block content %}
+<h1>{% if created %}Client „{{ client.name }}“ angelegt{% else %}Neuer Token für „{{ client.name }}“{% endif %}</h1>
+
+<div class="notice notice-warn" role="alert">
+  <strong>Diesen Token siehst du nur jetzt.</strong> Kopiere ihn und trage ihn im Client ein.
+  Er wird nirgends im Klartext gespeichert und lässt sich nicht noch einmal anzeigen.
+  {% if not created %}Der bisherige Token funktioniert ab sofort nicht mehr.{% endif %}
+</div>
+
+<div class="card">
+  <label for="token">Token</label>
+  <textarea id="token" readonly rows="2" spellcheck="false" class="mono token">{{ token }}</textarea>
+  <button type="button" class="btn btn-primary btn-wide" data-copy="#token">Token kopieren</button>
+</div>
+
+<div class="card">
+  <div class="label">Adresse dieses Hosts (so, wie du ihn gerade aufgerufen hast)</div>
+  <div class="value path">{{ host_url }}</div>
+  <p class="muted">Der Client erreicht den Host über das VPN unter dessen VPN-Adresse. Die Adresse im Heimnetz gilt nur zu Hause.</p>
+</div>
+
+<p><a class="btn" href="/clients/{{ client.id }}">Fertig, zum Client</a></p>
+<script src="/static/copy.js"></script>
+{% endblock %}

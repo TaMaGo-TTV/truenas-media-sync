@@ -102,7 +102,9 @@ app/
   db.py            # SQLite in /config (Schema wird beim Öffnen sichergestellt)
   web.py           # Templates, Menü, /login und /logout (beide Rollen)
   api/health.py    # GET /api/health (beide Rollen, ohne Login)
-  host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash)
+  host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash),
+                   #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
+                   #       clients.py (Clients, Tokens), client_routes.py (Seiten), api.py (Bearer-API)
   client/          # Client: routes.py (Dashboard, mehr folgt)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
@@ -123,6 +125,8 @@ docker-compose.yml # Beispiel-Stack für Portainer
 | `PORT` | Standard `8000` im Container |
 | `SCAN_INTERVAL_HOURS` | Host: Pause zwischen automatischen Scans, Standard `24`, `0` = nur manuell. Der erste Scan ist immer manuell |
 | `HASH_FILES` | Host: `1` (Standard) berechnet Prüfsummen, `0` scannt nur die Dateiliste |
+| `WATCH_CHANGES` | Host: `1` (Standard) scannt automatisch, wenn neue/geänderte Dateien erkannt werden, `0` = aus |
+| `WATCH_SETTLE_SECONDS` | Host: so viele Sekunden Ruhe nach der letzten Änderung, bevor gescannt wird (Standard `60`) |
 | `TZ` | Zeitzone für Anzeigen, z. B. `Europe/Berlin` |
 
 ## 8. Stand der Umsetzung
@@ -131,10 +135,19 @@ docker-compose.yml # Beispiel-Stack für Portainer
 - Indexer (Host): fertig. Scan der Metadaten, danach Prüfsummen (xxh3-64) nur für neue/geänderte Dateien,
   im Hintergrund mit Fortschritt, abbrechbar und fortsetzbar. Schutz: Bei nicht lesbaren oder
   plötzlich leeren Freigaben wird nichts aus dem Index gelöscht (wichtig für spätere Löschregeln)
+- Änderungserkennung (Host): fertig. Überwacht die Freigaben per Dateisystem-Ereignissen (watchfiles/inotify),
+  wartet auf Ruhe (Upload fertig) bzw. höchstens 30 Min., scannt dann nur die betroffenen Freigaben.
+  Fällt zurück auf Abfrage alle 60 s, wenn die Überwachung nicht klappt. Sieht nur Änderungen über dieses
+  System (SMB/NFS/Apps), nicht `zfs receive`/Rollback; dafür bleibt der Scan im Intervall. Der erste Scan
+  ist immer manuell; nach „Abbrechen“ sind automatische Scans 10 Min. pausiert
+- Clients und Tokens (Host): fertig. Client anlegen, Token wird nur einmal angezeigt und nur als
+  SHA-256-Wert gespeichert, neuer Token (alter ungültig), Widerruf, Freigaben je Client zuweisen.
+  API-Anmeldung per `Authorization: Bearer <Token>`; `GET /api/me` zeigt Client und erlaubte Freigaben.
+  Falsche Tokens: nach 10 Fehlversuchen pro IP 1 Minute Sperre
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- Nächste Schritte laut Bauplan: Clients und Tokens, API (Manifest, Datei-Download), dann die Client-Seite
+- Nächste Schritte laut Bauplan: API (`/api/manifest`, `/api/file` mit Range), dann die Client-Seite
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`

@@ -25,7 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         indexer = getattr(app.state, "indexer", None)
         if indexer is not None:
             indexer.mark_interrupted()  # Lauf, der beim letzten Beenden noch aktiv war
-            if settings.scan_interval_hours > 0:
+            if settings.scan_interval_hours > 0 or settings.watch_changes:
                 indexer.start_scheduler()
         yield
         if indexer is not None:
@@ -43,8 +43,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings.data_dir,
             hash_files=settings.hash_files,
             interval_hours=settings.scan_interval_hours,
+            watch_changes=settings.watch_changes,
+            settle_seconds=settings.watch_settle_seconds,
         )
     app.state.login_limiter = LoginLimiter()
+    app.state.api_limiter = LoginLimiter(max_failures=10)  # falsche Tokens
 
     app.add_middleware(
         SessionMiddleware,
