@@ -39,6 +39,23 @@ CREATE TABLE IF NOT EXISTS client_locations (
     UNIQUE (client_id, entry)
 );
 
+-- Host: einfache Einstellungen (Schlüssel/Wert), z. B. das Standard-Bandbreitenlimit.
+CREATE TABLE IF NOT EXISTS host_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+-- Host: Zeitfenster mit eigenem Bandbreitenlimit. days = Wochentage "0,1,…" (0 = Montag),
+-- Minuten ab Mitternacht, limit_bps in Byte/s (0 = unbegrenzt). Bei Überschneidung gilt das früheste.
+CREATE TABLE IF NOT EXISTS bandwidth_windows (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    days       TEXT NOT NULL,
+    start_min  INTEGER NOT NULL,
+    end_min    INTEGER NOT NULL,
+    limit_bps  INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Welche Freigaben ein Client sehen darf.
 CREATE TABLE IF NOT EXISTS client_shares (
     client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,

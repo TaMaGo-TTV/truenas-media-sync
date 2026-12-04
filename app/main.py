@@ -13,6 +13,7 @@ from app.api import health
 from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
 from app.config import Settings, load_settings
 from app.client.sync import SyncEngine
+from app.host.bandwidth import Policy, Throttle
 from app.host.indexer import Indexer
 
 SESSION_MAX_AGE = 7 * 24 * 3600  # Anmeldung bleibt 7 Tage
@@ -53,6 +54,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             min_free_bytes=int(settings.min_free_gb * 1024**3),
         )
     if settings.role == "host":
+        app.state.policy = Policy(settings.config_dir)
+        app.state.throttle = Throttle(app.state.policy)
         app.state.indexer = Indexer(
             settings.config_dir,
             settings.data_dir,

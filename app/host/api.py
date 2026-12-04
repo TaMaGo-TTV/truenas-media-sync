@@ -5,13 +5,14 @@ import sqlite3
 import stat
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app import netutil
 from app.db import get_db
 from app.host import clients as clients_mod
 from app.host import shares as shares_mod
+from app.host.bandwidth import ThrottledFileResponse
 from app.host.clients import Client
 from app.host.indexer import ready_filter
 from app.host.shares import Share, ShareError
@@ -183,8 +184,9 @@ def download(
     if row["hash"]:
         headers["X-File-Hash"] = row["hash"]
         headers["X-File-Hash-Algorithm"] = HASH_ALGORITHM
-    return FileResponse(
-        full, media_type="application/octet-stream", stat_result=info, headers=headers
+    return ThrottledFileResponse(
+        full, media_type="application/octet-stream", stat_result=info, headers=headers,
+        throttle=getattr(request.app.state, "throttle", None),
     )
 
 

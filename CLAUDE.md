@@ -107,7 +107,8 @@ app/
   api/health.py    # GET /api/health (beide Rollen, ohne Login)
   host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash),
                    #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
-                   #       clients.py (Clients, Tokens), locations.py (Standort-Bindung), client_routes.py (Seiten), api.py (Bearer-API)
+                   #       clients.py (Clients, Tokens), locations.py (Standort-Bindung), client_routes.py (Seiten), api.py (Bearer-API),
+                   #       bandwidth.py (Bandbreitenlimit, Zeitfenster), settings_routes.py (Seite „Einstellungen“)
   client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
                    #         connection.py (Host-Adresse/Token speichern, Verbindung testen),
                    #         hostapi.py (Abfragen beim Host), browse_routes.py + selection.py (Durchsuchen,
@@ -227,6 +228,14 @@ docker-compose.yml # Beispiel-Stack für Portainer
   (`netutil.client_ip`). Gültiger Token von falscher Adresse: HTTP 403 (zählt zur Sperre nach 10 Fehlversuchen),
   `last_ip` / `blocked_ip` werden gemerkt; die Client-Seite im Host bietet „Diese Adresse erlauben“. Der Client
   erklärt 403 als Standort-Bindung (Verbindungstest, Abfragen, Sync, Geschwindigkeitstest)
+- Bandbreitenlimit (Host, Stufe 0.2, klassische Version): fertig. Seite „Einstellungen“: Standardlimit (MB/s,
+  1 MB/s = 1024² Byte/s wie im Geschwindigkeitstest; leer/0 = unbegrenzt, mindestens 0,05) und Zeitfenster
+  (Wochentage, von/bis, Limit; über Mitternacht möglich, gilt ab dem Starttag; bei Überlappung gilt das oberste;
+  höchstens 20). Zeit nach `TZ`. Das Limit gilt für alle Clients zusammen (gemeinsame Warteschlange, `Throttle`),
+  wird beim Senden in `ThrottledFileResponse` durchgesetzt (Range bleibt erhalten), wirkt sofort auch auf laufende
+  Downloads (Einstellung 5 s zwischengespeichert, Speichern setzt sie sofort zurück). Der Geschwindigkeitstest ist
+  ausgenommen. Die Seite zeigt das aktuell gültige Limit und die Sendegeschwindigkeit der letzten 5 s.
+  NOCH NICHT gebaut: die Drosselung nach der Auslastung der Fritz!Box (nächster Schritt, braucht eine echte Messung)
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
