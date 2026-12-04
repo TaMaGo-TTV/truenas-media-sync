@@ -29,6 +29,16 @@ CREATE TABLE IF NOT EXISTS clients (
     last_seen_at     TEXT
 );
 
+-- Von wo ein Client sich melden darf: einzelne Adressen, Netze (CIDR) oder Namen (z. B. DDNS).
+-- Ohne Eintrag gibt es keine Einschränkung; mit mindestens einem Eintrag gilt nur noch die Liste.
+CREATE TABLE IF NOT EXISTS client_locations (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id  INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+    entry      TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (client_id, entry)
+);
+
 -- Welche Freigaben ein Client sehen darf.
 CREATE TABLE IF NOT EXISTS client_shares (
     client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
@@ -188,6 +198,10 @@ def _add_column(conn: sqlite3.Connection, table: str, column: str, definition: s
 def _migrate(conn: sqlite3.Connection) -> None:
     _add_column(conn, "scan_runs", "reason", "TEXT")
     _add_column(conn, "host_connections", "proxy", "TEXT")
+    # Standort-Bindung: zuletzt gesehene Adresse und zuletzt abgewiesene Adresse eines Clients
+    _add_column(conn, "clients", "last_ip", "TEXT")
+    _add_column(conn, "clients", "blocked_ip", "TEXT")
+    _add_column(conn, "clients", "blocked_at", "TEXT")
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:

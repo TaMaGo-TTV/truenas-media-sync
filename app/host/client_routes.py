@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from app.auth import require_login
 from app.db import get_db
 from app.host import clients as clients_mod
+from app.host import locations as locations_mod
 from app.host import shares as shares_mod
 from app.host.clients import ClientError
 from app.web import flash, render
@@ -78,7 +79,47 @@ def client_detail(request: Request, client_id: int, db: sqlite3.Connection = Dep
         client=client,
         shares=shares_mod.list_shares(db),
         selected=clients_mod.assigned_share_ids(db, client_id),
+        locations=clients_mod.list_locations(db, client_id),
+        blocked_offer=_blocked_offer(db, client),
     )
+
+
+def _blocked_offer(db: sqlite3.Connection, client) -> str | None:
+    """Die zuletzt abgewiesene Adresse, falls sie noch nicht erlaubt ist und eine echte Adresse ist."""
+    if not client.blocked_ip or not client.location_count:
+        return None
+    try:
+        entry = locations_mod.normalize_entry(client.blocked_ip)
+    except locations_mod.LocationError:
+        return None
+    if "/" in entry or clients_mod.location_allowed(db, client.id, entry):
+        return None
+    return entry
+
+
+@router.post("/clients/{client_id}/locations")
+def client_add_location(
+    request: Request, client_id: int, entry: str = Form(""), db: sqlite3.Connection = Depends(get_db)
+):
+    if clients_mod.get_client(db, client_id) is None:
+        return _missing(request)
+    try:
+        added = clients_mod.add_location(db, client_id, entry)
+        flash(request, f"„{added}“ ist jetzt als Standort erlaubt.")
+    except (ClientError, locations_mod.LocationError) as exc:
+        flash(request, str(exc), "error")
+    return RedirectResponse(f"/clients/{client_id}", status_code=303)
+
+
+@router.post("/clients/{client_id}/locations/{location_id}/delete")
+def client_remove_location(
+    request: Request, client_id: int, location_id: int, db: sqlite3.Connection = Depends(get_db)
+):
+    if clients_mod.get_client(db, client_id) is None:
+        return _missing(request)
+    if clients_mod.remove_location(db, client_id, location_id):
+        flash(request, "Eintrag wurde entfernt.")
+    return RedirectResponse(f"/clients/{client_id}", status_code=303)
 
 
 @router.post("/clients/{client_id}/shares")

@@ -36,6 +36,9 @@ def _parse(text: str):
     return address
 
 
+parse_address = _parse
+
+
 def is_private_address(text: str) -> bool:
     """Heimnetz, VPN, Loopback oder Link-local. Unlesbares gilt als öffentlich."""
     try:

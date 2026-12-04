@@ -10,6 +10,10 @@ import httpx
 TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 USER_AGENT = "media-sync-client"
 MAX_TOKEN_LENGTH = 200
+LOCATION_DENIED = (
+    "Der Host kennt den Token, erlaubt diesem Client aber nicht, sich von hier zu melden (Standort-Bindung). "
+    "Der Betreiber des Hosts muss die Adresse dieses Standorts unter „Clients“ erlauben."
+)
 
 
 class SettingsError(ValueError):
@@ -269,6 +273,8 @@ def _run_steps(http: httpx.Client, token: str) -> TestResult:
     me = http.get("/api/me", headers=auth)
     if me.status_code == 401:
         return TestResult(False, "Der Host lehnt den Token ab: falsch, widerrufen oder von einem anderen Host.")
+    if me.status_code == 403:
+        return TestResult(False, LOCATION_DENIED)
     if me.status_code == 429:
         return TestResult(False, "Zu viele Fehlversuche. Bitte eine Minute warten und es dann noch einmal versuchen.")
     me_data = _json(me)

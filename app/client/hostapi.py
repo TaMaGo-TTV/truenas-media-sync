@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 import httpx
 
-from app.client.connection import TIMEOUT, Connection, describe_error, make_client
+from app.client.connection import LOCATION_DENIED, TIMEOUT, Connection, describe_error, make_client
 
 PAGE = 5000
 CHUNK_SIZE = 1024 * 1024  # so viel wird beim Laden auf einmal geschrieben
@@ -50,6 +50,8 @@ class HostClient:
             raise HostError(describe_error(exc, self._proxy, self._url)) from exc
         if response.status_code == 401:
             raise HostError("Der Host lehnt den Token ab (falsch oder widerrufen). Bitte in den Einstellungen prüfen.")
+        if response.status_code == 403:
+            raise HostError(LOCATION_DENIED)
         if response.status_code == 404:
             raise HostError(not_found)
         if response.status_code == 429:

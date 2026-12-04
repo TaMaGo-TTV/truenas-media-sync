@@ -13,7 +13,7 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 3. **Sync statt Kopie:** Was schon vorhanden ist, wird nur noch auf Änderungen geprüft. Geladen wird nur, was neu ist oder sich geändert hat.
 4. **Einfache Bedienung:** Host und Client haben jeweils eine eigene Web-Oberfläche für ihre Einstellungen.
 5. **Läuft in Docker:** Beide Seiten laufen als Container auf TrueNAS und werden über Portainer verwaltet.
-6. **Sicher:** Der Host gibt nur lesend frei, jeder Client braucht einen eigenen Token, und außerhalb des eigenen Netzes läuft die Verbindung nur über einen VPN-Tunnel (Tailscale/WireGuard).
+6. **Sicher:** Der Host gibt nur lesend frei, jeder Client braucht einen eigenen Token, und außerhalb des eigenen Netzes läuft die Verbindung entweder über einen VPN-Tunnel (Tailscale/WireGuard) oder direkt über HTTPS (Nginx Proxy Manager) mit Token, der zusätzlich an den Standort des Clients gebunden werden kann.
 
 ### Vorgehen
 - Schrittweise aufbauen: erst eine Minimalversion (MVP), dann Feature für Feature erweitern.
@@ -107,7 +107,7 @@ app/
   api/health.py    # GET /api/health (beide Rollen, ohne Login)
   host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash),
                    #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
-                   #       clients.py (Clients, Tokens), client_routes.py (Seiten), api.py (Bearer-API)
+                   #       clients.py (Clients, Tokens), locations.py (Standort-Bindung), client_routes.py (Seiten), api.py (Bearer-API)
   client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
                    #         connection.py (Host-Adresse/Token speichern, Verbindung testen),
                    #         hostapi.py (Abfragen beim Host), browse_routes.py + selection.py (Durchsuchen,
@@ -220,6 +220,13 @@ docker-compose.yml # Beispiel-Stack für Portainer
   (alles andere: 404, nicht einmal eine Sitzung). „Privat“ ist eine feste Liste (10/8, 172.16/12, 192.168/16, 127/8,
   169.254/16, Tailscale 100.64/10, ::1, fe80::/10, fc00::/7), nicht Pythons `is_private` (das zählt auch Test- und
   reservierte Bereiche). Login- und Token-Sperre laufen je echter Anrufer-Adresse
+- Standort-Bindung (Host): fertig. Pro Client eine Liste erlaubter Adressen, Netze (CIDR, mindestens /16 bzw. /32
+  bei IPv6) oder Namen (DDNS, Auflösung 60 s zwischengespeichert, bei DNS-Ausfall gilt die letzte Antwort höchstens
+  1 h). Ohne Eintrag keine Einschränkung, mit Eintrag gilt nur die Liste; Unklares (Name nicht auflösbar, Adresse
+  unlesbar, Proxy ohne X-Forwarded-For) gilt als nicht erlaubt. Maßgeblich ist die echte Anruferadresse
+  (`netutil.client_ip`). Gültiger Token von falscher Adresse: HTTP 403 (zählt zur Sperre nach 10 Fehlversuchen),
+  `last_ip` / `blocked_ip` werden gemerkt; die Client-Seite im Host bietet „Diese Adresse erlauben“. Der Client
+  erklärt 403 als Standort-Bindung (Verbindungstest, Abfragen, Sync, Geschwindigkeitstest)
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

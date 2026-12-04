@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from app.client.connection import describe_error
+from app.client.connection import LOCATION_DENIED, describe_error
 from app.client.hostapi import HostClient, HostError
 
 TEST_BYTES = 24 * 1024 * 1024
@@ -157,6 +157,8 @@ def run_speedtest(host: HostClient) -> dict:
                 raise HostError("Der Host kennt den Geschwindigkeitstest noch nicht. Bitte den Host auf die neueste Version aktualisieren.")
             if response.status_code == 401:
                 raise HostError("Der Host lehnt den Token ab (falsch oder widerrufen).")
+            if response.status_code == 403:
+                raise HostError(LOCATION_DENIED)
             if response.status_code != 200:
                 raise HostError(f"Der Host antwortete unerwartet (HTTP {response.status_code}).")
             result["network"] = _as_dict(measure("Netzwerk", response.iter_bytes(), started=started))
