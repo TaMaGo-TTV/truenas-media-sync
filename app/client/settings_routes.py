@@ -1,13 +1,18 @@
 """Client: Einstellungen (Verbindung zum Host)."""
 
+import json
 import sqlite3
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
 from app.auth import require_login
 from app.client import connection as conn_mod
+from app.client import speedtest as speed_mod
 from app.client import sync as sync_mod
+from app.client.hostapi import HostClient, HostError
+from app.client.kv import get_setting, set_setting
 from app.client.connection import SettingsError
 from app.db import get_db
 from app.web import flash, render
@@ -26,9 +31,26 @@ def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **ex
         "intervals": sync_mod.INTERVAL_CHOICES,
         "subdir": sync_mod.get_subdir(db),
         "target": engine.target_info(db),
+        "speed": _last_speedtest(db),
     }
     context.update(extra)
     return render(request, "client/settings.html", status_code=status_code, **context)
+
+
+def _last_speedtest(db: sqlite3.Connection) -> dict | None:
+    raw = get_setting(db, "speedtest_last")
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None
+    data["hints"] = speed_mod.interpret(
+        speed_mod.from_dict("Netzwerk", data["network"]) if data.get("network") else None,
+        speed_mod.from_dict("Datei", data["disk"]) if data.get("disk") else None,
+    )
+    data["at_text"] = datetime.fromtimestamp(data["at"], timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return data
 
 
 def _test_and_store(request: Request, db: sqlite3.Connection) -> None:
@@ -73,6 +95,24 @@ def test_connection(request: Request, db: sqlite3.Connection = Depends(get_db)):
     else:
         _test_and_store(request, db)
     return RedirectResponse("/settings", status_code=303)
+
+
+@router.post("/settings/speedtest")
+def speedtest(request: Request, db: sqlite3.Connection = Depends(get_db)):
+    connection = conn_mod.get_connection(db)
+    if connection is None:
+        flash(request, "Es ist noch kein Host eingetragen.", "error")
+        return RedirectResponse("/settings", status_code=303)
+    try:
+        with HostClient(connection, request.app.state.http_transport) as host:
+            result = speed_mod.run_speedtest(host)
+    except HostError as exc:
+        flash(request, str(exc), "error")
+        return RedirectResponse("/settings", status_code=303)
+    set_setting(db, "speedtest_last", json.dumps(result))
+    db.commit()
+    flash(request, "Geschwindigkeitstest fertig.")
+    return RedirectResponse("/settings#speedtest", status_code=303)
 
 
 @router.post("/settings/connection/delete")

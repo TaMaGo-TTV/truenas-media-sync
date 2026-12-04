@@ -57,6 +57,26 @@
 </form>
 
 {% if connection %}
+<h2 id="speedtest">Geschwindigkeitstest</h2>
+<div class="card">
+  <p class="muted">Misst, wie schnell Daten vom Host ankommen: einmal nur der Weg (Leitung, VPN) und einmal eine echte Datei.
+    Dauert etwa 20 Sekunden und lädt nichts dauerhaft herunter.</p>
+  {% if speed %}
+    {% if speed.network %}<div class="value">Weg: {{ speed.network.mb_per_s|round(1)|string|replace(".", ",") }} MB/s</div>
+      <div class="muted">{{ speed.network.bytes|filesize }} in {{ speed.network.seconds|round(1)|string|replace(".", ",") }} Sek.
+        {% if speed.network.first_byte is not none %}· erste Antwort nach {{ (speed.network.first_byte * 1000)|int }} ms{% endif %}</div>{% endif %}
+    {% if speed.disk %}<div class="value">Datei: {{ speed.disk.mb_per_s|round(1)|string|replace(".", ",") }} MB/s</div>
+      <div class="muted path">{{ speed.disk.note }}</div>
+      <div class="muted">{{ speed.disk.bytes|filesize }} in {{ speed.disk.seconds|round(1)|string|replace(".", ",") }} Sek.</div>
+    {% elif speed.disk_note %}<div class="muted">{{ speed.disk_note }}</div>{% endif %}
+    {% for hint in speed.hints %}<p class="muted">{{ hint }}</p>{% endfor %}
+    <div class="muted">Gemessen am {{ speed.at_text|localtime }}</div>
+  {% endif %}
+  <form method="post" action="/settings/speedtest">
+    <button class="btn btn-wide" type="submit">Geschwindigkeit testen</button>
+  </form>
+</div>
+
 <div class="actions">
   <form method="post" action="/settings/connection/test">
     <button class="btn" type="submit">Nur Verbindung testen</button>

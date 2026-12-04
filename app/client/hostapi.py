@@ -73,6 +73,11 @@ class HostClient:
         ) as response:
             yield response
 
+    @contextmanager
+    def open_speedtest(self, size: int):
+        with self._http.stream("GET", "/api/speedtest", params={"size": size}, timeout=STREAM_TIMEOUT) as response:
+            yield response
+
     def manifest(self) -> dict:
         return self._get("/api/manifest")
 

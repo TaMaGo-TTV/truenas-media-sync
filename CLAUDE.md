@@ -204,6 +204,11 @@ docker-compose.yml # Beispiel-Stack für Portainer
   (`TS_SERVE_CONFIG`, TCP-Weiterleitung). Client: `TS_SOCKS5_SERVER`. Zugriffsregeln: Tag `mediasync-client`
   darf nur `mediasync-host:8088`. Mit Tests geprüft: der Proxy-Weg (echter SOCKS5-Testserver), die Vorlagen
   (gültig, Ports passen). NICHT geprüft: Tailscale selbst (Container-Variablen, TCP-Weiterleitung, Namen im VPN)
+- Geschwindigkeitstest: Host `GET /api/speedtest?size=` (Zufallsdaten aus dem Arbeitsspeicher, max. 64 MB, mit
+  Token). Client „Einstellungen → Geschwindigkeitstest“ misst (1) den Weg ohne Festplatte und (2) ein Stück einer
+  echten Datei an zufälliger Stelle (der Zwischenspeicher soll das Ergebnis nicht verfälschen), je höchstens 8 s,
+  und erklärt die Zahlen. Rate wird ab dem ersten Byte gerechnet. Die Festplatte gilt nur als Bremse, wenn sie
+  langsamer als der Weg UND unter 30 MB/s ist
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
