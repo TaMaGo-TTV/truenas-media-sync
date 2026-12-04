@@ -11,6 +11,7 @@ services:
       ROLE: host
       TZ: Europe/Berlin
       ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
+      # PUID: 568                 # App läuft unter diesem Benutzer (sonst root); PGID: Gruppe
       # SCAN_INTERVAL_HOURS: 24   # automatischer Scan alle X Stunden (0 = nur manuell)
       # HASH_FILES: 1             # 0 = nur Dateiliste, keine Prüfsummen
       # HASH_WORKERS: 0           # 0 = je Pool ein Arbeiter (schneller), 1 = nacheinander
@@ -30,6 +31,7 @@ services:
       ROLE: client
       TZ: Europe/Berlin
       ADMIN_PASSWORD: bitte-aendern   # Passwort für die Weboberfläche
+      # PUID: 568                 # Dateien gehören diesem Benutzer (sonst root); PGID: Gruppe
       # MIN_FREE_GB: 1            # so viel Platz muss auf dem Ziel nach einem Download frei bleiben
     ports:
       - "8081:8000"
