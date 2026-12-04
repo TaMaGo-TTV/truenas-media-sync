@@ -127,6 +127,7 @@ docker-compose.yml # Beispiel-Stack für Portainer
 | `HASH_FILES` | Host: `1` (Standard) berechnet Prüfsummen, `0` scannt nur die Dateiliste |
 | `WATCH_CHANGES` | Host: `1` (Standard) scannt automatisch, wenn neue/geänderte Dateien erkannt werden, `0` = aus |
 | `WATCH_SETTLE_SECONDS` | Host: so viele Sekunden Ruhe nach der letzten Änderung, bevor gescannt wird (Standard `60`) |
+| `HASH_WORKERS` | Host: Prüfsummen parallel. `0` (Standard) = ein Arbeiter je Datenträger/Pool, `1` = nacheinander, `N` = höchstens N (max. 4) |
 | `TZ` | Zeitzone für Anzeigen, z. B. `Europe/Berlin` |
 
 ## 8. Stand der Umsetzung
@@ -144,10 +145,18 @@ docker-compose.yml # Beispiel-Stack für Portainer
   SHA-256-Wert gespeichert, neuer Token (alter ungültig), Widerruf, Freigaben je Client zuweisen.
   API-Anmeldung per `Authorization: Bearer <Token>`; `GET /api/me` zeigt Client und erlaubte Freigaben.
   Falsche Tokens: nach 10 Fehlversuchen pro IP 1 Minute Sperre
+- Download-API (Host): fertig. `GET /api/manifest` (ohne Parameter: erlaubte Freigaben mit Zahlen; mit
+  `share`, `after`, `limit`: Dateiliste seitenweise) und `GET/HEAD /api/file?share=<id>&path=<pfad>` mit
+  HTTP-Range (fortsetzbar). Angeboten werden nur Dateien aus dem Index, die fertig sind: seit
+  `READY_MIN_AGE_SECONDS` (120 s) unverändert und, falls HASH_FILES=1, mit Prüfsumme. Die Datei wird vor
+  dem Senden gegen den Index geprüft (Größe/Zeit; Symlink-Tausch); bei Abweichung 409. Fremde oder
+  unbekannte Freigaben antworten gleich mit 404. Nur lesend (Schreib-Methoden: 405)
+- Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
+  (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
 - Bewusste Abweichung: Das Design ist vorerst eigenes CSS statt Tailwind und ohne HTMX
   (Formulare mit Weiterleitung). HTMX und Fortschritts-Updates kommen mit dem Sync.
-- Nächste Schritte laut Bauplan: API (`/api/manifest`, `/api/file` mit Range), dann die Client-Seite
+- Nächste Schritte laut Bauplan: Client-Seite (Verbindung, Durchsuchen, Regeln, Sync-Engine), VPN-Anbindung
 
 ## 9. Lokale Befehle
 - Abhängigkeiten: `pip install -r requirements-dev.txt`

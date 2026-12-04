@@ -24,6 +24,9 @@ class Settings:
     # Sekunden Ruhe war (damit ein laufender Upload erst fertig wird).
     watch_changes: bool = True
     watch_settle_seconds: float = 60.0
+    # Prüfsummen parallel berechnen: 0 = automatisch (ein Arbeiter je Datenträger/Pool),
+    # 1 = alles nacheinander, N = höchstens N gleichzeitig.
+    hash_workers: int = 0
 
 
 def _parse_bool(name: str, default: bool) -> bool:
@@ -67,4 +70,5 @@ def load_settings() -> Settings:
         hash_files=_parse_bool("HASH_FILES", True),
         watch_changes=_parse_bool("WATCH_CHANGES", True),
         watch_settle_seconds=_parse_number("WATCH_SETTLE_SECONDS", 60.0),
+        hash_workers=int(_parse_number("HASH_WORKERS", 0)),
     )
