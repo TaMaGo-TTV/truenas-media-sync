@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Einstellungen{% endblock %}
+{% block content %}
+<h1>Einstellungen</h1>
+
+<h2>Verbindung zum Host</h2>
+<div class="card">
+  {% include "client/_host_status.html" %}
+  {% if connection %}
+  <div class="muted">Token endet auf …{{ connection.token_hint }}</div>
+  {% endif %}
+</div>
+{% include "client/_host_shares.html" %}
+
+{% if error %}<div class="notice notice-error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/settings/connection" class="card">
+  <label for="url">Adresse des Hosts</label>
+  <input id="url" name="url" type="text" inputmode="url" autocapitalize="none" autocomplete="off"
+         spellcheck="false" value="{{ form_url }}" placeholder="http://192.168.178.69:8088" required>
+  <p class="muted">So, wie du die Oberfläche des Hosts im Browser öffnest (mit Port). Außerhalb deines Heimnetzes
+    nur über VPN oder mit https://.</p>
+
+  <label for="token">Token</label>
+  <input id="token" name="token" type="password" autocomplete="off" spellcheck="false"
+         placeholder="{% if connection %}gespeichert – leer lassen, um ihn zu behalten{% else %}tms_…{% endif %}"
+         {% if not connection %}required{% endif %}>
+  <p class="muted">Den Token legst du beim Host unter „Clients“ an. Er wird dort nur einmal angezeigt.</p>
+
+  <button class="btn btn-primary btn-wide" type="submit">Speichern und testen</button>
+</form>
+
+{% if connection %}
+<div class="actions">
+  <form method="post" action="/settings/connection/test">
+    <button class="btn" type="submit">Nur Verbindung testen</button>
+  </form>
+  <form method="post" action="/settings/connection/delete"
+        data-confirm="Verbindung zum Host entfernen? Bereits geladene Dateien bleiben unverändert."
+        onsubmit="return confirm(this.dataset.confirm);">
+    <button class="btn btn-danger" type="submit">Verbindung entfernen</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

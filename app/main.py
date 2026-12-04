@@ -49,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     app.state.login_limiter = LoginLimiter()
     app.state.api_limiter = LoginLimiter(max_failures=10)  # falsche Tokens
+    app.state.http_transport = None  # Client: nur Tests tauschen das aus
 
     app.add_middleware(
         SessionMiddleware,

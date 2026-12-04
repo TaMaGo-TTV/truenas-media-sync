@@ -1,0 +1,15 @@
+{# Freigaben des Hosts aus dem letzten erfolgreichen Test. Erwartet: connection #}
+{% set shares = connection.info.shares if connection and connection.test_ok and connection.info else [] %}
+{% if shares %}
+<h2>Freigaben des Hosts</h2>
+<div class="grid">
+  {% for s in shares %}
+  <div class="card">
+    <div class="value">{{ s.name }}</div>
+    <div class="muted">{{ s.files|number }} Dateien · {{ s.bytes|filesize }}</div>
+    {% if s.pending %}<div class="muted">{{ s.pending|number }} weitere noch in Vorbereitung</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% if connection.info.scanning %}<p class="muted">Der Host scannt gerade, die Zahlen wachsen noch.</p>{% endif %}
+{% endif %}
