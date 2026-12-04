@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Regeln{% endblock %}
+{% block content %}
+<h1>Regeln</h1>
+{% if error %}<div class="notice notice-error" role="alert">{{ error }}</div>{% endif %}
+
+<p class="muted">Aus den gewählten Ordnern wird nur geladen, was zu den Regeln passt. <strong>Ausschließen gewinnt immer.</strong></p>
+
+<h2>Dateitypen und Größe</h2>
+<form method="post" action="/rules/limits" class="card">
+  <label for="file_types">Nur diese Dateitypen</label>
+  <input id="file_types" name="file_types" type="text" value="{{ types_text }}" placeholder="z. B. mkv, mp4, srt (leer = alle)"
+         autocapitalize="none" autocomplete="off" spellcheck="false">
+  <label for="max_size_gb">Höchste Dateigröße in GB</label>
+  <input id="max_size_gb" name="max_size_gb" type="text" inputmode="decimal" value="{{ max_size_text }}" placeholder="z. B. 20 (leer = unbegrenzt)"
+         autocomplete="off">
+  <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
+</form>
+
+<h2>Muster</h2>
+{% if rules %}
+<div class="card list">
+  {% for r in rules %}
+  <div class="row tree">
+    <div class="tree-link">
+      <span class="mono">{{ r.pattern }}</span>
+      <small class="{% if r.kind == 'exclude' %}state-bad{% else %}state-ok{% endif %}">{{ r.kind_label }}</small>
+    </div>
+    <form method="post" action="/rules/{{ r.id }}/delete">
+      <button class="btn btn-ghost" type="submit" aria-label="Regel {{ r.pattern }} löschen">Löschen</button>
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Noch keine Regeln. Ohne Regeln wird alles aus den gewählten Ordnern geladen.</p></div>
+{% endif %}
+
+<form method="post" action="/rules/add" class="card">
+  <label for="kind">Neue Regel</label>
+  <select id="kind" name="kind">
+    {% for key, label in kinds.items() %}<option value="{{ key }}" {% if key == new_kind %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <input id="pattern" name="pattern" type="text" value="{{ new_pattern }}" placeholder="Muster, z. B. *.nfo oder */Extras/*"
+         autocapitalize="none" autocomplete="off" spellcheck="false" aria-label="Muster">
+  <details>
+    <summary>Hilfe zu den Mustern</summary>
+    <ul class="help">
+      <li><code>*</code> steht für beliebig viele Zeichen, <code>?</code> für ein Zeichen. Groß- und Kleinschreibung ist egal.</li>
+      <li>Ohne „/“ passt es auf den Namen einer Datei oder eines Ordners: <code>*.nfo</code>, <code>Extras</code>, <code>*sample*</code></li>
+      <li>Mit „/“ passt es auf den ganzen Pfad ab der Freigabe: <code>*/Extras/*</code> (Ordner Extras irgendwo), <code>Serien/*/Extras/*</code></li>
+      <li>Ein <code>/</code> am Anfang hält das Muster am Anfang der Freigabe fest: <code>/Extras/*</code></li>
+      <li>Eckige Klammern sind Zeichengruppen. Ein echtes „[“ schreibst du als <code>[[]</code>.</li>
+      <li>„Einschließen“: Es wird nur geladen, was zu mindestens einer Einschluss-Regel passt.</li>
+    </ul>
+  </details>
+  <button class="btn btn-primary btn-wide" type="submit">Regel hinzufügen</button>
+</form>
+
+<h2>Vorschau</h2>
+<div class="card">
+  <p class="muted">Rechnet mit den Dateilisten des Hosts aus, was bei {{ selection_count }} gewählten Ordnern und diesen Regeln geladen würde.
+    Es wird nichts heruntergeladen.</p>
+  {% if preview_error %}<div class="notice notice-error" role="alert">{{ preview_error }}</div>{% endif %}
+  <form method="post" action="/rules/preview">
+    <button class="btn btn-wide" type="submit">Vorschau berechnen</button>
+  </form>
+</div>
+
+{% if preview %}
+<div class="card">
+  <div class="label">Würde geladen</div>
+  <div class="value"><span class="dot dot-ok"></span> {{ preview.accepted_files|dateien }} · {{ preview.accepted_bytes|filesize }}</div>
+  {% if preview.excluded_files %}<div class="muted">{{ preview.excluded_files|dateien }} aus den gewählten Ordnern {{ "wird" if preview.excluded_files == 1 else "werden" }} ausgeschlossen</div>{% endif %}
+</div>
+{% for s in preview.shares %}
+<div class="card">
+  <div class="value">{{ s.name }}</div>
+  {% if s.missing %}
+  <div class="muted"><span class="dot dot-error"></span> Diese Freigabe gibt es beim Host nicht mehr oder sie ist für diesen Client nicht freigegeben.</div>
+  {% else %}
+  <div class="muted">Gewählt: {{ s.in_selection_files|dateien }} ({{ s.in_selection_bytes|filesize }})</div>
+  <div><span class="dot dot-ok"></span> Wird geladen: {{ s.accepted_files|dateien }} ({{ s.accepted_bytes|filesize }})</div>
+  {% for kind, count in s.excluded.items() %}
+  <div class="muted"><span class="dot dot-wait"></span> {{ count|number }} ausgeschlossen {{ reasons[kind] }}</div>
+  {% endfor %}
+  {% if s.examples %}
+  <details>
+    <summary>Beispiele für ausgeschlossene Dateien</summary>
+    <ul class="files">
+      {% for e in s.examples %}<li><span class="path">{{ e.path }}</span><small class="muted">{{ e.reason }}</small></li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

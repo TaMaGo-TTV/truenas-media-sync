@@ -12,6 +12,11 @@
     <div class="label">Host</div>
     {% include "client/_host_status.html" %}
   </div>
+  <div class="card">
+    <div class="label">Auswahl</div>
+    <div class="value">{{ selections|length }} Ordner</div>
+    <div class="muted">{{ rule_count }} Regel{{ "n" if rule_count != 1 }} · <a href="/browse">durchsuchen</a> · <a href="/rules">Regeln</a></div>
+  </div>
 </div>
 {% include "client/_host_shares.html" %}
 <p class="muted">Durchsuchen, Regeln und der eigentliche Sync folgen mit den nächsten Features.</p>

@@ -47,6 +47,13 @@ def number(value) -> str:
     return f"{int(value or 0):,}".replace(",", ".")
 
 
+def dateien(value) -> str:
+    """1 -> "1 Datei", 12345 -> "12.345 Dateien"."""
+    count = int(value or 0)
+    return "1 Datei" if count == 1 else f"{number(count)} Dateien"
+
+
+templates.env.filters["dateien"] = dateien
 templates.env.filters["filesize"] = filesize
 templates.env.filters["localtime"] = localtime
 templates.env.filters["number"] = number
@@ -58,7 +65,12 @@ NAV = {
         ("Freigaben", "/shares", "folder"),
         ("Clients", "/clients", "users"),
     ],
-    "client": [("Dashboard", "/", "home"), ("Einstellungen", "/settings", "settings")],
+    "client": [
+        ("Dashboard", "/", "home"),
+        ("Durchsuchen", "/browse", "browse"),
+        ("Regeln", "/rules", "filter"),
+        ("Einstellungen", "/settings", "settings"),
+    ],
 }
 ROLE_LABEL = {"host": "Host", "client": "Client"}
 

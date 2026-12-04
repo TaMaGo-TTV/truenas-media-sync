@@ -173,3 +173,58 @@ def download(
     return FileResponse(
         full, media_type="application/octet-stream", stat_result=info, headers=headers
     )
+
+
+TREE_FILE_LIMIT = 500
+
+
+@router.get("/tree")
+def tree(
+    request: Request,
+    share: int,
+    path: str = "",
+    client: Client = Depends(current_client),
+    db: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Inhalt eines Ordners: Unterordner (mit Zahl und Größe aller Dateien darin) und die
+    Dateien direkt in diesem Ordner. Nur Dateien, die fertig zum Laden sind."""
+    chosen = _allowed_share(db, client, share)
+    try:
+        rel = shares_mod.normalize_path(path)
+    except ShareError:
+        raise HTTPException(400, "Ungültiger Pfad.") from None
+    ready_sql, ready_params = ready_filter(request.app.state.indexer.hash_files)
+
+    # Alle Dateien unterhalb von `rel`: Pfade von „rel/“ bis kurz vor „rel0“ („0“ folgt auf „/“).
+    if rel:
+        bounds_sql, bounds = "AND f.path >= ? AND f.path < ?", [rel + "/", rel + "0"]
+        start = len(rel) + 2  # SQLite zählt ab 1
+    else:
+        bounds_sql, bounds, start = "", [], 1
+    rows = db.execute(
+        "SELECT name, is_dir, COUNT(*) AS files, COALESCE(SUM(size), 0) AS bytes FROM ("
+        "  SELECT CASE WHEN instr(rest, '/') > 0 THEN substr(rest, 1, instr(rest, '/') - 1) ELSE rest END AS name,"
+        "         instr(rest, '/') > 0 AS is_dir, size"
+        "  FROM (SELECT substr(f.path, ?) AS rest, f.size AS size FROM files f"
+        f"        WHERE f.share_id = ? {bounds_sql} AND {ready_sql})"
+        ") GROUP BY name, is_dir",
+        [start, chosen.id, *bounds, *ready_params],
+    ).fetchall()
+    if not rows and rel:
+        raise HTTPException(404, "Ordner nicht gefunden.")
+
+    dirs = sorted(
+        ({"name": r["name"], "files": r["files"], "bytes": r["bytes"]} for r in rows if r["is_dir"]),
+        key=lambda d: d["name"].casefold(),
+    )
+    files = sorted(
+        ({"name": r["name"], "size": r["bytes"]} for r in rows if not r["is_dir"]),
+        key=lambda f: f["name"].casefold(),
+    )
+    return {
+        "share": {"id": chosen.id, "name": chosen.name},
+        "path": rel,
+        "dirs": dirs,
+        "files": files[:TREE_FILE_LIMIT],
+        "files_total": len(files),
+    }

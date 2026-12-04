@@ -381,7 +381,7 @@ def test_scan_ueber_die_oberflaeche(web):
     assert "Scan abgeschlossen" in page and "Scan gestartet" in page
     assert "2,0 KB" in page
     assert "100 %" in page
-    assert "1 Dateien · 2,0 KB" in web.get("/shares").text
+    assert "1 Datei · 2,0 KB" in web.get("/shares").text
 
 
 def test_fortschrittskasten_und_abbrechen(web):
@@ -402,7 +402,9 @@ def test_fortschrittskasten_und_abbrechen(web):
 
 
 def test_hilfsfilter():
-    from app.web import filesize, localtime, number
+    from app.web import dateien, filesize, localtime, number
+
+    assert (dateien(0), dateien(1), dateien(12345)) == ("0 Dateien", "1 Datei", "12.345 Dateien")
 
     assert filesize(0) == "0 B" and filesize(1536) == "1,5 KB"
     assert filesize(8 * 1024**4) == "8,0 TB"

@@ -137,3 +137,41 @@ textarea.token { resize: none; word-break: break-all; line-height: 1.4; }
 .actions .btn-danger { margin-top: 0; }
 .list .row.check { cursor: pointer; font-weight: 400; margin: 0; }
 .row.check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--accent); }
+
+/* Durchsuchen und Regeln */
+.row.tree { display: flex; align-items: center; gap: .5rem; padding: .25rem .75rem; min-height: 56px; }
+.row.tree form { margin: 0; }
+.tree-link {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+  min-height: 44px; color: var(--text); text-decoration: none; word-break: break-word;
+}
+a.tree-link:hover span { text-decoration: underline; }
+.tree-link small { font-size: .85rem; }
+.cbox {
+  position: relative; width: 44px; height: 44px; flex: none; padding: 0; cursor: pointer;
+  background: transparent; border: 0; border-radius: 8px;
+}
+.cbox::before {
+  content: ""; position: absolute; inset: 9px; border: 2px solid var(--muted); border-radius: 6px; background: var(--bg);
+}
+.cbox-selected::before, .cbox-inherited::before { background: var(--accent); border-color: var(--accent); }
+.cbox-selected::after, .cbox-inherited::after {
+  content: ""; position: absolute; left: 17px; top: 12px; width: 8px; height: 15px;
+  border: solid var(--accent-text); border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+.cbox-inherited { opacity: .55; cursor: not-allowed; }
+.cbox-partial::before { border-color: var(--accent); }
+.cbox-partial::after { content: ""; position: absolute; left: 15px; top: 21px; width: 14px; height: 3px; background: var(--accent); border-radius: 2px; }
+.state-ok { color: var(--ok); font-weight: 600; }
+.state-part { color: var(--accent); font-weight: 600; }
+.state-bad { color: var(--error); font-weight: 600; }
+select {
+  width: 100%; min-height: 44px; padding: .5rem .75rem; margin-bottom: .75rem; font: inherit;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+}
+details > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+ul.files, ul.help { list-style: none; margin: 0 0 .5rem; padding: 0; }
+ul.files li { display: flex; flex-direction: column; padding: .4rem 0; border-top: 1px solid var(--border); word-break: break-word; }
+ul.help { list-style: disc; padding-left: 1.25rem; color: var(--muted); }
+ul.help li { margin-bottom: .4rem; }
+@media (min-width: 640px) { ul.files li { flex-direction: row; justify-content: space-between; gap: 1rem; } }
