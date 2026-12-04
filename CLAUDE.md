@@ -1,0 +1,115 @@
+# CLAUDE.md – TrueNAS Media Sync
+
+Diese Datei beschreibt Ziel, Technik und Arbeitsregeln des Projekts. Claude Code liest sie zu Beginn jeder Session.
+
+## 0. Zielbeschreibung
+
+### Was soll es sein?
+Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für einen anderen TrueNAS-Server (Client) freigibt. Der Client sucht sich daraus aus, was er braucht, lädt es herunter und hält es aktuell.
+
+### Kernziele
+1. **Host gibt frei:** Auf dem Host lege ich fest, welche Ordner freigegeben sind und welcher Client Zugriff bekommt.
+2. **Client wählt aus:** Der Client sieht eine Liste der freigegebenen Daten und filtert und wählt aus, was er haben will (Ordner, Dateitypen, Muster).
+3. **Sync statt Kopie:** Was schon vorhanden ist, wird nur noch auf Änderungen geprüft. Geladen wird nur, was neu ist oder sich geändert hat.
+4. **Einfache Bedienung:** Host und Client haben jeweils eine eigene Web-Oberfläche für ihre Einstellungen.
+5. **Läuft in Docker:** Beide Seiten laufen als Container auf TrueNAS und werden über Portainer verwaltet.
+6. **Sicher:** Der Host gibt nur lesend frei, jeder Client braucht einen eigenen Token, und außerhalb des eigenen Netzes läuft die Verbindung nur über einen VPN-Tunnel (Tailscale/WireGuard).
+
+### Vorgehen
+- Schrittweise aufbauen: erst eine Minimalversion (MVP), dann Feature für Feature erweitern.
+- Jedes Feature wird getestet, bevor das nächste dazukommt.
+- Entwicklung mit Claude Code über ein GitHub-Repo, Updates per „Pull & Redeploy“ in Portainer.
+
+---
+
+## 1. Technik
+- **Backend:** Python 3.12 + FastAPI, Datenbank SQLite
+- **Frontend:** wird vom Backend ausgeliefert: Jinja-Templates + HTMX + Tailwind CSS (kein separater Build-Server). Live-Updates (Fortschritt) per Server-Sent Events.
+- **PWA:** Manifest + Service Worker → auf Handy/Tablet „zum Startbildschirm hinzufügen“
+- **Deployment:** ein Docker-Image, Rolle per Umgebungsvariable `ROLE=host` oder `ROLE=client`. GitHub Actions baut das Image und lädt es nach ghcr.io. Ausgerollt wird per Portainer-Stack (docker-compose).
+- **Tests:** pytest. Jedes Feature bekommt Tests, bevor es als fertig gilt.
+
+## 2. Basis-Features (MVP, Version 0.1)
+
+### Host
+1. **Freigaben:** Ordner unter `/data` (read-only gemountet) als Freigabe anlegen, mit Name und Pfad
+2. **Indexer:** scannt die Freigaben und speichert Pfad, Größe, Änderungszeit und Hash (xxhash) in SQLite. Ein Hash wird nur berechnet, wenn sich Größe oder Änderungszeit geändert haben. Rescan im Intervall + manuell per Button
+3. **Clients:** Clients anlegen, für jeden einen Token erzeugen und widerrufen, festlegen, welche Freigaben ein Client sehen darf
+4. **API:** `GET /api/health`, `GET /api/manifest` (nur erlaubte Freigaben), `GET /api/file` (mit HTTP-Range → fortsetzbar). Authentifizierung per Bearer-Token
+
+### Client
+1. **Verbindung:** Host-URL + Token eintragen, Button „Verbindung testen“
+2. **Durchsuchen:** freigegebene Ordner als Baum ansehen und Ordner zum Sync anhaken
+3. **Filterregeln:** Include/Exclude-Muster (z. B. `*.mkv`, `*/Extras/*`), Dateitypen, maximale Größe
+4. **Sync-Engine:** Manifest mit der lokalen DB vergleichen und nur neue oder geänderte Dateien laden. Download erst in eine `.part`-Datei, danach umbenennen. Abgebrochene Downloads werden fortgesetzt
+5. **Zeitplan:** manuell + Intervall (z. B. alle 6 h)
+6. **Aktivität:** laufende Downloads mit Fortschritt, Verlauf, Fehler-Log
+
+### Beide
+- Login für die Web-Oberfläche (Admin-Passwort aus einer Umgebungsvariable)
+- Docker-Healthcheck, Einstellungen persistent in `/config`
+
+## 3. Ausbaustufen (nach dem MVP)
+- **0.2:** Bandbreitenlimit, Sync-Zeitfenster (z. B. nur nachts), Verhalten bei auf dem Host gelöschten Dateien (behalten / löschen / Papierkorb)
+- **0.3:** Medien-Modus: Filme/Serien erkennen, Poster-Vorschau, nach dem Sync automatisch die Jellyfin/Plex-Bibliothek aktualisieren
+- **0.4:** Benachrichtigungen (z. B. ntfy/Telegram), Hash-Verifikation nach dem Download, Export/Import der Einstellungen
+- **0.5:** mehrere Hosts pro Client
+
+## 4. Web-Design (responsive, Mobile-First)
+
+### Breakpoints
+| Gerät | Breite | Navigation | Inhalt |
+|---|---|---|---|
+| Handy | < 640 px | Tab-Leiste unten (max. 5 Icons) | 1 Spalte, Tabellen werden zu Karten |
+| Tablet | 640–1024 px | schmale Icon-Leiste links | 2 Spalten |
+| PC | > 1024 px | Sidebar links mit Text | 3–4 Spalten, Tabellen |
+
+### Seiten – Host
+1. **Dashboard:** Status, letzter Scan, Anzahl Dateien/Größe, verbundene Clients
+2. **Freigaben:** Liste + „Neue Freigabe“
+3. **Clients:** Liste, Token erzeugen/widerrufen, Freigaben zuweisen
+4. **Aktivität:** Zugriffe und Logs
+5. **Einstellungen**
+
+### Seiten – Client
+1. **Dashboard:** letzter/nächster Sync, laufende Downloads mit Fortschrittsbalken, Button „Jetzt synchronisieren“
+2. **Durchsuchen:** PC/Tablet als Baum mit Checkboxen, Handy als Liste mit Antippen zum Öffnen und Checkbox pro Zeile
+3. **Regeln:** Filter-Liste
+4. **Aktivität:** Verlauf + Fehler
+5. **Einstellungen:** Host-Verbindung, Zeitplan
+
+### Design-Regeln
+- Dark Mode als Standard, Light Mode umschaltbar
+- Touch-Ziele mindestens 44 × 44 px, keine Funktion nur per Hover
+- Wichtigste Aktion pro Seite als großer Button (auf dem Handy unten erreichbar)
+- Status-Farben: grün = aktuell, blau = läuft, gelb = wartet, rot = Fehler
+- Host- und Client-UI nutzen dieselben Komponenten, nur andere Menüpunkte
+
+## 5. Arbeitsregeln für Claude Code
+- Kleine Schritte: ein Feature pro Session / Pull Request
+- Jedes Feature mit pytest-Tests, Tests müssen grün sein
+- Erst die Daten freigeben, ohne Schreibzugriff auf Host-Daten (Mounts `:ro`)
+- Erklärungen und Commit-Messages auf Deutsch
+- Jede Anleitung für mich mit allen Befehlen und Klicks einzeln ausschreiben (ich habe kaum Linux-Erfahrung)
+- Nach jedem Feature: kurze Anleitung, wie ich es in Portainer teste
+
+## 6. Projektstruktur (Grundgerüst)
+```
+app/
+  main.py          # FastAPI-App, bindet je nach ROLE die passenden Router ein
+  config.py        # Einstellungen aus Umgebungsvariablen (ROLE, CONFIG_DIR, DATA_DIR)
+  api/health.py    # GET /api/health (beide Rollen)
+  host/            # Host-spezifischer Code (Freigaben, Indexer, Clients, API)
+  client/          # Client-spezifischer Code (Verbindung, Sync-Engine, Zeitplan)
+  templates/       # Jinja-Templates
+  static/          # CSS, JS, Icons, PWA-Manifest
+tests/             # pytest-Tests
+Dockerfile
+docker-compose.yml # Beispiel-Stack für Portainer
+.github/workflows/ci.yml  # Tests + Image nach ghcr.io
+```
+
+## 7. Lokale Befehle
+- Abhängigkeiten: `pip install -r requirements-dev.txt`
+- Tests: `pytest`
+- Starten: `ROLE=host uvicorn app.main:app --reload --port 8000`

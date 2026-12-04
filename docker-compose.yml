@@ -1,0 +1,30 @@
+# Beispiel-Stack für Portainer.
+# Auf dem Host-Server nur den Dienst "host" verwenden, auf dem Client-Server nur "client".
+# Pfade unter /mnt/... an deine TrueNAS-Pools anpassen.
+
+services:
+  host:
+    image: ghcr.io/tamago-ttv/truenas-media-sync:latest
+    container_name: media-sync-host
+    restart: unless-stopped
+    environment:
+      ROLE: host
+      TZ: Europe/Berlin
+    ports:
+      - "8080:8000"
+    volumes:
+      - /mnt/tank/apps/media-sync-host/config:/config
+      - /mnt/tank/media:/data:ro   # nur lesend!
+
+  client:
+    image: ghcr.io/tamago-ttv/truenas-media-sync:latest
+    container_name: media-sync-client
+    restart: unless-stopped
+    environment:
+      ROLE: client
+      TZ: Europe/Berlin
+    ports:
+      - "8081:8000"
+    volumes:
+      - /mnt/tank/apps/media-sync-client/config:/config
+      - /mnt/tank/sync-ziel:/data
