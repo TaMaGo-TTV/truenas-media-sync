@@ -5,7 +5,7 @@ import sqlite3
 import stat
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.db import get_db
@@ -14,6 +14,10 @@ from app.host import shares as shares_mod
 from app.host.clients import Client
 from app.host.indexer import ready_filter
 from app.host.shares import Share, ShareError
+
+SPEEDTEST_DEFAULT = 16 * 1024 * 1024
+SPEEDTEST_MAX = 64 * 1024 * 1024
+_SPEEDTEST_BLOCK = memoryview(os.urandom(1024 * 1024))  # nicht komprimierbar, einmal erzeugt
 
 HASH_ALGORITHM = "xxh3-64"
 DEFAULT_PAGE = 5000
@@ -228,3 +232,23 @@ def tree(
         "files": files[:TREE_FILE_LIMIT],
         "files_total": len(files),
     }
+
+
+@router.get("/speedtest")
+def speedtest(size: int = SPEEDTEST_DEFAULT, client: Client = Depends(current_client)) -> StreamingResponse:
+    """Schickt `size` Bytes Zufallsdaten aus dem Arbeitsspeicher. Misst nur den Weg (Leitung, VPN), nicht die
+    Festplatte. Auf 64 MB begrenzt."""
+    size = max(1, min(size, SPEEDTEST_MAX))
+
+    def body():
+        remaining = size
+        while remaining > 0:
+            piece = _SPEEDTEST_BLOCK[: min(len(_SPEEDTEST_BLOCK), remaining)]
+            yield piece
+            remaining -= len(piece)
+
+    return StreamingResponse(
+        body(),
+        media_type="application/octet-stream",
+        headers={"Content-Length": str(size), "Cache-Control": "no-store"},
+    )
