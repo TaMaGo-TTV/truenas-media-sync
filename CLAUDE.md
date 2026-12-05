@@ -108,7 +108,8 @@ app/
   host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash),
                    #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
                    #       clients.py (Clients, Tokens), locations.py (Standort-Bindung), client_routes.py (Seiten), api.py (Bearer-API),
-                   #       bandwidth.py (Bandbreitenlimit, Zeitfenster), settings_routes.py (Seite „Einstellungen“)
+                   #       bandwidth.py (Bandbreitenlimit, Zeitfenster), adaptive.py (Anpassung an die Auslastung der Fritz!Box),
+                   #       settings_routes.py (Seite „Einstellungen“)
   client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
                    #         connection.py (Host-Adresse/Token speichern, Verbindung testen),
                    #         hostapi.py (Abfragen beim Host), browse_routes.py + selection.py (Durchsuchen,
@@ -235,7 +236,16 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   wird beim Senden in `ThrottledFileResponse` durchgesetzt (Range bleibt erhalten), wirkt sofort auch auf laufende
   Downloads (Einstellung 5 s zwischengespeichert, Speichern setzt sie sofort zurück). Der Geschwindigkeitstest ist
   ausgenommen. Die Seite zeigt das aktuell gültige Limit und die Sendegeschwindigkeit der letzten 5 s.
-  NOCH NICHT gebaut: die Drosselung nach der Auslastung der Fritz!Box (nächster Schritt, braucht eine echte Messung)
+- Anpassung an die Auslastung (Host, Stufe 0.2): fertig. Der Host liest alle 2 s per UPnP (`GetAddonInfos`,
+  Port 49000, nur lesend, ohne Passwort; in der Fritz!Box muss „Statusinformationen über UPnP übertragen“ an sein)
+  den 64-Bit-Zähler der gesendeten Bytes und die Upload-Geschwindigkeit der Leitung. Upload der anderen =
+  Zähler-Unterschied/Zeit − eigener Upload × 1,05 (Köpfe). Erlaubt für Media Sync = (Leitung × (1 − Reserve) −
+  Upload der anderen) / 1,05, nie unter der Mindestgeschwindigkeit (Standard 0,5 MB/s, Reserve 15 %). Anstieg
+  der anderen wirkt sofort, Abfall nur nach und nach (Faktor 0,7 je Messung). Das feste Limit (Standard/Zeitfenster)
+  bleibt Obergrenze, es gilt das niedrigere. Ohne frische Messung (länger als 20 s) gilt die Mindestgeschwindigkeit.
+  Zähler-Rücksetzung (Neustart der Box) wird übersprungen, 32-Bit-Zähler älterer Boxen laufen über. Adresse der
+  Fritz!Box: nur Heimnetz-IPv4 oder `fritz.box`. Mit einem echten Serverstart gegen eine Fritz!Box-Attrappe geprüft
+  (Fremd-Upload 0 → 4,38 MB/s, 3 MB/s → 1,52 MB/s). Mit einer echten Fritz!Box im Dauerbetrieb noch nicht
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
