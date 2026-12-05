@@ -83,7 +83,7 @@ def test_umschalten_zwischen_host_und_client(both):
     assert r.status_code == 303 and r.headers["location"] == "/"
     assert f"{MODE_COOKIE}=client" in r.headers["set-cookie"] and "HttpOnly" in r.headers["set-cookie"]
     page = both.c.get("/").text
-    assert "Durchsuchen" in page and "Zu Host" in page and "Freigaben" not in page
+    assert "Bibliothek" in page and "Zu Host" in page and "Freigaben" not in page
     both.c.post("/switch/host")
     assert "Freigaben" in both.c.get("/").text
 

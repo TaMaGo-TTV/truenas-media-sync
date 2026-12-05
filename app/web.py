@@ -85,12 +85,13 @@ NAV = {
     ],
     "client": [
         ("Dashboard", "/", "home"),
-        ("Durchsuchen", "/browse", "browse"),
-        ("Regeln", "/rules", "filter"),
+        ("Bibliothek", "/library", "library"),
         ("Aktivität", "/activity", "activity"),
         ("Einstellungen", "/settings", "settings"),
     ],
 }
+# Unterseiten, bei denen der Menüpunkt trotzdem hervorgehoben bleibt
+NAV_ALIASES = {"/library": ("/browse", "/rules")}
 ROLE_LABEL = {"host": "Host", "client": "Client"}
 
 router = APIRouter(include_in_schema=False)
@@ -111,7 +112,7 @@ def render(
             "label": label,
             "href": href,
             "icon": icon,
-            "active": path == href if href == "/" else path.startswith(href),
+            "active": path == href if href == "/" else path.startswith((href, *NAV_ALIASES.get(href, ()))),
         }
         for label, href, icon in NAV[role]
     ]

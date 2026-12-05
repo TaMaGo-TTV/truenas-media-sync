@@ -17,7 +17,7 @@
   <div class="card">
     <div class="label">Auswahl</div>
     <div class="value">{{ selections|length }} Ordner</div>
-    <div class="muted">{{ rule_count }} Regel{{ "n" if rule_count != 1 }} · <a href="/browse">durchsuchen</a> · <a href="/rules">Regeln</a></div>
+    <div class="muted">{{ rule_count }} Regel{{ "n" if rule_count != 1 }} · <a href="/library">Bibliothek</a> · <a href="/rules">Filter</a></div>
   </div>
   <div class="card ringcard">
     <div class="label">Speicher am Ziel</div>
@@ -42,7 +42,7 @@
   {% elif not connection %}
   <a class="btn btn-primary btn-wide" href="/settings">Host einrichten</a>
   {% elif not selections %}
-  <a class="btn btn-primary btn-wide" href="/browse">Ordner auswählen</a>
+  <a class="btn btn-primary btn-wide" href="/library">Titel auswählen</a>
   {% else %}
   <form method="post" action="/sync/start"><button class="btn btn-primary btn-wide" type="submit">Jetzt synchronisieren</button></form>
   {% endif %}

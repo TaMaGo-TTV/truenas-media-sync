@@ -119,9 +119,10 @@ def test_host_rolle_hat_diese_seiten_nicht(make_client):
 
 def test_menue(web):
     page = web.get("/").text
-    for label in ("Durchsuchen", "Regeln", "Einstellungen"):
+    for label in ("Bibliothek", "Einstellungen"):
         assert f">{label}<" in page
-    assert 'href="/browse"' in page and 'href="/rules"' in page
+    assert 'href="/library"' in page
+    assert ">Durchsuchen<" not in page and ">Regeln<" not in page  # stecken jetzt in der Bibliothek
 
 
 # --- Durchsuchen -------------------------------------------------------------------
@@ -390,3 +391,114 @@ def test_echter_durchlauf(make_client, live_host):
     c.post("/rules/limits", data={"file_types": "mkv", "max_size_gb": ""})
     page = preview(c)
     assert "3 Dateien" in page and "700 B" in page
+
+
+# --- Bibliothek --------------------------------------------------------------------
+
+def test_bibliothek_braucht_login(make_client):
+    r = make_client("client").get("/library")
+    assert (r.status_code, r.headers["location"]) == (303, "/login")
+
+
+def test_bibliothek_nur_im_client(make_client):
+    h = make_client("host")
+    h.post("/login", data={"password": PASSWORD})
+    assert h.get("/library").status_code == 404
+
+
+def test_bibliothek_ohne_host(make_client):
+    c = make_client("client")
+    c.post("/login", data={"password": PASSWORD})
+    assert "noch kein Host eingetragen" in c.get("/library").text
+
+
+def test_bibliothek_zeigt_oberste_ordner_als_titel(web):
+    page = web.get("/library").text
+    for title in ("Serien", "Filme"):
+        assert f'<div class="nm" title="{title}">' in page
+    assert "Serie 2" not in page  # liegt unter „Serien“, ist kein eigener Titel
+    assert "✓ Ausgewählt" not in page and ">Synchronisieren<" in page
+
+
+def test_bibliothek_suche_ignoriert_gross_und_kleinschreibung(web):
+    page = web.get("/library", params={"q": "FILM"}).text
+    assert 'title="Filme"' in page and 'title="Serien"' not in page
+    assert "Nichts gefunden" in web.get("/library", params={"q": "gibtsnicht"}).text
+
+
+def test_bibliothek_anhaken_und_nur_ausgewaehlte(web):
+    r = toggle(web, "Filme", back="/library?show=gewaehlt")
+    assert r.status_code == 303 and r.headers["location"] == "/library?show=gewaehlt"
+    page = web.get("/library", params={"show": "gewaehlt"}).text
+    assert 'title="Filme"' in page and 'title="Serien"' not in page and "✓ Ausgewählt" in page
+    assert "Nur ausgewählte (1)" in page
+    toggle(web, "Filme")
+    assert "Nichts gefunden" in web.get("/library", params={"show": "gewaehlt"}).text
+
+
+def test_bibliothek_ganze_freigabe_gewaehlt(web):
+    toggle(web, "")
+    page = web.get("/library").text
+    assert page.count("✓ Über Freigabe") == 2
+
+
+def test_bibliothek_teilweise_gewaehlt(web):
+    toggle(web, "Serien/Serie/Season 1")
+    assert "Teilweise gewählt" in web.get("/library").text
+
+
+def test_bibliothek_mehrere_freigaben_haben_filter():
+    from app.client import library_routes as lib
+    from app.client import selection as sel
+    ms = [{"id": 1, "name": "Animes"}, {"id": 2, "name": "Filme IRL"}]
+    trees = {1: {"dirs": [{"name": "A", "files": 1, "bytes": 1}]}, 2: {"dirs": [{"name": "B", "files": 1, "bytes": 2}]}}
+    titles = lib.build_titles(ms, trees, [])
+    assert [t["name"] for t in titles] == ["A", "B"]
+    assert [t["name"] for t in lib.filter_titles(titles, "", 2, "alle")] == ["B"]
+    chosen = [sel.Selection(1, 1, "Animes", "A")]
+    assert [t["name"] for t in lib.filter_titles(lib.build_titles(ms, trees, chosen), "", None, "gewaehlt")] == ["A"]
+
+
+def test_poster_farbe_ist_stabil():
+    from app.client.library_routes import poster_class
+    assert poster_class("Sternenhafen") == poster_class("sternenhafen")
+    assert all(poster_class(n) in {f"g{i}" for i in range(1, 11)} for n in ("a", "Ünïcode ✓", ""))
+
+
+def test_bibliothek_escaped_titel():
+    from app.client import library_routes as lib
+    titles = lib.build_titles([{"id": 1, "name": "Animes"}], {1: {"dirs": [{"name": "<b>fett</b>", "files": 1, "bytes": 5}]}}, [])
+    assert titles[0]["url"] == "/browse?share=1&path=%3Cb%3Efett%3C/b%3E"
+
+
+def test_bibliothek_such_xss(web):
+    page = web.get("/library", params={"q": '"><script>alert(1)</script>'}).text
+    assert "<script>alert(1)" not in page
+
+
+def test_bibliothek_host_fehler(web):
+    def boom(request):
+        return httpx.Response(500, json={"detail": "kaputt"})
+    web.app.state.http_transport = httpx.MockTransport(boom)
+    assert web.get("/library").status_code == 200
+
+
+def test_weiterleitung_in_die_bibliothek_ist_erlaubt(web):
+    r = toggle(web, "Filme", back="/library?q=x")
+    assert r.headers["location"] == "/library?q=x"
+    assert toggle(web, "Filme", back="/library//evil").headers["location"] == "/browse"
+
+
+def test_unterseiten_halten_bibliothek_im_menue_hervorgehoben(web):
+    for url in ("/browse", "/rules", "/library"):
+        page = web.get(url).text
+        assert re.search(r'class="nav-item active" href="/library"', page), url
+
+
+def test_bibliothek_seite_escaped_titel(make_client):
+    c = make_client("client")
+    c.post("/login", data={"password": PASSWORD})
+    c.app.state.http_transport = fake_host({1: ("Animes", make_files([("<b>fett/e.mkv", 5)]))})
+    c.post("/settings/connection", data={"url": "host:8088", "token": TOKEN})
+    page = c.get("/library").text
+    assert "<b>fett" not in page and "&lt;b&gt;fett" in page

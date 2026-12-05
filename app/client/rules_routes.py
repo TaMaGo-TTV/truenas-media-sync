@@ -91,7 +91,7 @@ def preview(request: Request, db: sqlite3.Connection = Depends(get_db)):
     if connection is None:
         return _page(request, db, preview_error="Es ist noch kein Host eingetragen. Das geht unter „Einstellungen“.")
     if not selections:
-        return _page(request, db, preview_error="Es ist noch kein Ordner ausgewählt. Das geht unter „Durchsuchen“.")
+        return _page(request, db, preview_error="Es ist noch kein Ordner ausgewählt. Das geht in der „Bibliothek“.")
     try:
         with HostClient(connection, request.app.state.http_transport) as host:
             result = plan.build_preview(host, selections, rules_mod.current_filter(db))
