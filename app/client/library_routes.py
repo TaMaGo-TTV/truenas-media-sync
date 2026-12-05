@@ -1,7 +1,6 @@
 """Client: Bibliothek (alle Titel des Hosts als Kacheln, mit Suche und „Synchronisieren“ je Titel)."""
 
 import sqlite3
-import zlib
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Depends, Request
@@ -11,17 +10,11 @@ from app.client import connection as conn_mod
 from app.client import selection as sel_mod
 from app.client.hostapi import HostClient, HostError
 from app.db import get_db
-from app.web import render
+from app.web import poster_class, render
 
 router = APIRouter(tags=["client"], dependencies=[Depends(require_login)], include_in_schema=False)
 
-POSTER_COLORS = 10
 MAX_QUERY = 100
-
-
-def poster_class(name: str) -> str:
-    """Stabile Platzhalterfarbe je Titel (g1…g10), bis es echte Poster gibt."""
-    return f"g{zlib.crc32(name.casefold().encode()) % POSTER_COLORS + 1}"
 
 
 def library_url(q: str = "", share: int | None = None, show: str = "alle") -> str:

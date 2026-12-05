@@ -1,6 +1,7 @@
 """Gemeinsame Teile der Weboberfläche: Templates, Login-Seiten, Menü."""
 
 import os
+import zlib
 from datetime import timezone
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +18,14 @@ BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 _SIZE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
+
+
+POSTER_COLORS = 10
+
+
+def poster_class(name) -> str:
+    """Platzhalter-Poster: stabile Farbe (g1…g10) je Titel, bis es echte Poster gibt."""
+    return f"g{zlib.crc32(str(name).casefold().encode()) % POSTER_COLORS + 1}"
 
 
 def filesize(value) -> str:
@@ -68,6 +77,7 @@ def dateien(value) -> str:
 
 
 templates.env.globals["ring_dash"] = charts.ring_dash
+templates.env.filters["poster"] = lambda name: poster_class(name)
 templates.env.filters["dateien"] = dateien
 templates.env.filters["duration"] = duration
 templates.env.filters["filesize"] = filesize
@@ -86,6 +96,7 @@ NAV = {
     "client": [
         ("Dashboard", "/", "home"),
         ("Bibliothek", "/library", "library"),
+        ("Neu", "/new", "new"),
         ("Aktivität", "/activity", "activity"),
         ("Einstellungen", "/settings", "settings"),
     ],

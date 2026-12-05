@@ -72,10 +72,29 @@ def toggle(conn: sqlite3.Connection, share_id: int, share_name: str, path: str) 
     return "added"
 
 
+def add(conn: sqlite3.Connection, share_id: int, share_name: str, path: str) -> str:
+    """Wählt einen Ordner (oder eine einzelne Datei) an, ohne ihn je abzuwählen. „added“, „exists“ (schon genau so
+    gewählt) oder „inherited“ (ein übergeordneter Ordner ist schon gewählt)."""
+    path = normalize_path(path)
+    state = state_for(list_selections(conn), share_id, path)
+    if state == "selected":
+        return "exists"
+    if state == "inherited":
+        return "inherited"
+    return toggle(conn, share_id, share_name, path)
+
+
+def remove_path(conn: sqlite3.Connection, share_id: int, path: str) -> bool:
+    """Nimmt genau diese Auswahl heraus (nicht die darüber oder darunter)."""
+    cur = conn.execute("DELETE FROM selections WHERE share_id = ? AND path = ?", (share_id, normalize_path(path)))
+    conn.commit()
+    return cur.rowcount > 0
+
+
 def remove(conn: sqlite3.Connection, selection_id: int) -> bool:
     cur = conn.execute("DELETE FROM selections WHERE id = ?", (selection_id,))
     conn.commit()
     return cur.rowcount > 0
 
 
-__all__ = ["Selection", "ShareError", "contains", "covers", "list_selections", "remove", "state_for", "toggle"]
+__all__ = ["Selection", "ShareError", "add", "contains", "covers", "list_selections", "remove", "remove_path", "state_for", "toggle"]
