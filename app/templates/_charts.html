@@ -1,0 +1,18 @@
+{# Ringdiagramme. ring: ein Prozentwert (0–100). donut: wenige Teile (siehe app/charts.py). #}
+{% macro ring(pct, big, small, label, color="var(--c1)") %}
+<div class="rw"><svg viewBox="0 0 100 100" width="150" height="150" role="img" aria-label="{{ label }}">
+  <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface2)" stroke-width="10"/>
+  {% if ring_dash(pct) > 0 %}<circle cx="50" cy="50" r="40" fill="none" stroke="{{ color }}" stroke-width="10" stroke-linecap="round"
+          stroke-dasharray="{{ ring_dash(pct) }} 251.4" transform="rotate(-90 50 50)"/>{% endif %}
+</svg><div class="cn"><span class="big">{{ big }}</span><span class="small">{{ small }}</span></div></div>
+{% endmacro %}
+
+{% macro donut(segments, big, small, label) %}
+<div class="rw"><svg viewBox="0 0 100 100" width="150" height="150" role="img" aria-label="{{ label }}">
+  <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface2)" stroke-width="14"/>
+  {% for s in segments %}
+  <circle cx="50" cy="50" r="40" fill="none" stroke="{{ s.color }}" stroke-width="14"
+          stroke-dasharray="{{ s.dash }} 251.4" stroke-dashoffset="{{ s.offset }}" transform="rotate(-90 50 50)"/>
+  {% endfor %}
+</svg><div class="cn"><span class="big">{{ big }}</span><span class="small">{{ small }}</span></div></div>
+{% endmacro %}

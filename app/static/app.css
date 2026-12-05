@@ -214,3 +214,27 @@ label.check input { width: 22px; height: 22px; flex: none; margin: 0; accent-col
 .preset .sw3 { display: flex; gap: 4px; }
 .preset .sw3 i { flex: 1; height: 24px; border-radius: 7px; display: block; border: 1px solid rgba(128,128,128,.25); }
 .preset small { color: var(--muted); }
+
+/* Diagramme: Ringe mit Zahl in der Mitte */
+.ringcard { display: flex; flex-direction: column; align-items: center; gap: .75rem; text-align: center; }
+.ringcard .label { align-self: flex-start; }
+.rw { position: relative; width: 150px; height: 150px; flex: none; }
+.rw .cn { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.rw .big { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.rw .small { color: var(--muted); font-size: .85rem; }
+.legend { display: flex; flex-direction: column; gap: .35rem; align-items: flex-start; font-size: .9rem; text-align: left; }
+.legend span { display: flex; align-items: center; gap: .5rem; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; display: block; }
+
+/* Eigene Bildlaufleiste für lange Listen, damit die Seite kurz bleibt */
+.scrollbox { max-height: 430px; overflow: auto; border-radius: 14px; border: 1px solid var(--border); margin-bottom: 1rem; }
+.scrollbox .card { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+
+/* Tabs in den Einstellungen */
+.tabbar { display: flex; gap: .25rem; overflow-x: auto; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem; }
+.tabbtn {
+  background: none; border: 0; border-bottom: 3px solid transparent; min-height: 48px; padding: 0 1.1rem;
+  color: var(--muted); font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer;
+}
+.tabbtn[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.tabpane[hidden] { display: none; }

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from app import __version__, netutil
+from app import __version__, charts, netutil
 from app.auth import check_password
 
 BASE_DIR = Path(__file__).parent
@@ -67,6 +67,7 @@ def dateien(value) -> str:
     return "1 Datei" if count == 1 else f"{number(count)} Dateien"
 
 
+templates.env.globals["ring_dash"] = charts.ring_dash
 templates.env.filters["dateien"] = dateien
 templates.env.filters["duration"] = duration
 templates.env.filters["filesize"] = filesize

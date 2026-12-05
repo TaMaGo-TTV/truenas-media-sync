@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_charts.html" import ring %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Dashboard</h1>
@@ -18,13 +19,14 @@
     <div class="value">{{ selections|length }} Ordner</div>
     <div class="muted">{{ rule_count }} Regel{{ "n" if rule_count != 1 }} · <a href="/browse">durchsuchen</a> · <a href="/rules">Regeln</a></div>
   </div>
-  <div class="card">
-    <div class="label">Ziel</div>
+  <div class="card ringcard">
+    <div class="label">Speicher am Ziel</div>
+    {% if target.used_percent is not none %}
+    {{ ring(target.used_percent, target.used_percent ~ " %", "belegt", "Ziel zu " ~ target.used_percent ~ " Prozent belegt", "var(--error)" if target.used_percent >= 95 else ("var(--wait)" if target.used_percent >= 85 else "var(--c1)")) }}
+    <div class="muted">{{ target.free|filesize }} frei von {{ target.total|filesize }}</div>
+    {% elif not target.exists %}<div class="state-bad">Zielordner nicht eingebunden</div>
+    {% endif %}
     <div class="path">{{ target.path }}</div>
-    <div class="muted">
-      {% if not target.exists %}<span class="state-bad">Zielordner nicht eingebunden</span>
-      {% elif target.free is not none %}{{ target.free|filesize }} frei{% endif %}
-    </div>
   </div>
   <div class="card">
     <div class="label">Version</div>

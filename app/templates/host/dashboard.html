@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_charts.html" import ring, donut %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1>Dashboard</h1>
@@ -34,14 +35,25 @@
     <div class="value">{{ totals.files|number }}</div>
     <div class="muted">{{ totals.bytes|filesize }}</div>
   </div>
-  <div class="card">
+  <div class="card ringcard">
     <div class="label">Prüfsummen</div>
     {% if not hash_files %}
     <div class="value">ausgeschaltet</div>
     <div class="muted">Variable HASH_FILES = 0</div>
     {% else %}
-    <div class="value">{{ hash_percent }} %</div>
+    {{ ring(hash_percent, hash_percent ~ " %", "fertig", "Prüfsummen zu " ~ hash_percent ~ " Prozent berechnet", "var(--ok)" if hash_percent >= 100 else "var(--c1)") }}
     <div class="muted">{{ totals.hashed|number }} von {{ totals.files|number }} Dateien</div>
+    {% endif %}
+  </div>
+  <div class="card ringcard">
+    <div class="label">Speicher je Freigabe</div>
+    {% if share_parts %}
+    {{ donut(share_parts, totals.bytes|filesize, "im Index", "Speicher je Freigabe") }}
+    <div class="legend">
+      {% for s in share_parts %}<span><i style="background: {{ s.color }}"></i>{{ s.name }} · {{ s.value|int|filesize }} ({{ s.percent }} %)</span>{% endfor %}
+    </div>
+    {% else %}
+    <div class="muted">Noch nichts gescannt.</div>
     {% endif %}
   </div>
   <div class="card">

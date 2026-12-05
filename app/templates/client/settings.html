@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Einstellungen</h1>
 
+<section class="tabpane" id="tab-verb" data-label="Verbindung">
 <h2>Verbindung zum Host</h2>
 <div class="card">
   {% include "client/_host_status.html" %}
@@ -40,6 +41,9 @@
   <button class="btn btn-primary btn-wide" type="submit">Speichern und testen</button>
 </form>
 
+
+</section>
+<section class="tabpane" id="tab-sync" data-label="Synchronisation">
 <h2>Zeitplan und Ziel</h2>
 <form method="post" action="/settings/sync" class="card">
   <label for="interval">Automatisch synchronisieren</label>
@@ -99,9 +103,13 @@
   <a class="btn btn-wide" href="/settings/deletions/preview">Vorschau: Was wird beim nächsten Sync umbenannt oder entfernt?</a>
 </form>
 
-{% include "_notifications.html" %}
 
+</section>
+<section class="tabpane" id="tab-meld" data-label="Benachrichtigungen">
+{% include "_notifications.html" %}
+</section>
 {% if connection %}
+<section class="tabpane" id="tab-speed" data-label="Geschwindigkeit">
 <h2 id="speedtest">Geschwindigkeitstest</h2>
 <div class="card">
   <p class="muted">Misst, wie schnell Daten vom Host ankommen: einmal nur der Weg (Leitung, VPN) und einmal eine echte Datei.
@@ -134,6 +142,9 @@
     <button class="btn btn-danger" type="submit">Verbindung entfernen</button>
   </form>
 </div>
+</section>
 {% endif %}
+<section class="tabpane" id="tab-dar" data-label="Darstellung">
 {% include "_theme_picker.html" %}
+</section>
 {% endblock %}
