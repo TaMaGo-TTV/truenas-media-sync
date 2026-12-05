@@ -27,6 +27,7 @@
     {% if last_run.status == "ok" %}<span class="dot dot-ok"></span> Alles aktuell
     {% elif last_run.status == "fehler" %}<span class="dot dot-error"></span> Sync mit Fehlern beendet
     {% elif last_run.status == "abgebrochen" %}<span class="dot dot-wait"></span> Sync abgebrochen
+    {% elif last_run.status == "pausiert" %}<span class="dot dot-wait"></span> Sync pausiert (Zeitfenster zu Ende)
     {% else %}<span class="dot dot-wait"></span> Sync unterbrochen (Neustart){% endif %}
   </div>
   <p class="muted">
@@ -50,8 +51,9 @@
   </div>
   {% endif %}
   {% if last_run.error %}<div class="notice notice-error">{{ last_run.error }}</div>{% endif %}
-  {% if last_run.status in ("abgebrochen", "unterbrochen") %}<p class="muted">Beim nächsten Sync geht es dort weiter, wo es aufgehört hat.</p>{% endif %}
+  {% if last_run.status in ("abgebrochen", "unterbrochen", "pausiert") %}<p class="muted">Beim nächsten Sync geht es dort weiter, wo es aufgehört hat.</p>{% endif %}
   {% if next_run %}<p class="muted">Nächster automatischer Sync: {{ next_run|localtime }}</p>{% endif %}
+  {% if window_label %}<p class="muted">Automatische Syncs nur: {{ window_label }}</p>{% endif %}
 {% else %}
   <div class="value"><span class="dot dot-wait"></span> Noch nie synchronisiert</div>
   <p class="muted">Wähle unter „Durchsuchen“ Ordner aus und klicke dann auf „Jetzt synchronisieren“. Der erste Sync ist immer manuell.</p>

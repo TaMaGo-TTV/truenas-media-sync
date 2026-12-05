@@ -56,6 +56,31 @@ CREATE TABLE IF NOT EXISTS bandwidth_windows (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Host: Protokoll der Zugriffe (Downloads, Dateilisten, abgewiesene Versuche). Es werden nur die letzten Einträge
+-- behalten. count > 1: dieselbe Sache mehrfach kurz hintereinander (z. B. falscher Token), zusammengefasst.
+CREATE TABLE IF NOT EXISTS access_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    at          TEXT NOT NULL DEFAULT (datetime('now')),
+    kind        TEXT NOT NULL,
+    client_name TEXT,
+    ip          TEXT,
+    share_name  TEXT,
+    path        TEXT,
+    bytes       INTEGER NOT NULL DEFAULT 0,
+    status      INTEGER,
+    note        TEXT,
+    count       INTEGER NOT NULL DEFAULT 1
+);
+
+-- Host: wie viel ein Client an einem Tag geladen hat (Ortszeit-Datum), 90 Tage lang.
+CREATE TABLE IF NOT EXISTS traffic_daily (
+    day         TEXT NOT NULL,
+    client_name TEXT NOT NULL,
+    bytes       INTEGER NOT NULL DEFAULT 0,
+    files       INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, client_name)
+);
+
 -- Welche Freigaben ein Client sehen darf.
 CREATE TABLE IF NOT EXISTS client_shares (
     client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,

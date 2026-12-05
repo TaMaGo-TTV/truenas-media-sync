@@ -110,7 +110,7 @@ app/
                    #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
                    #       clients.py (Clients, Tokens), locations.py (Standort-Bindung), client_routes.py (Seiten), api.py (Bearer-API),
                    #       bandwidth.py (Bandbreitenlimit, Zeitfenster), adaptive.py (Anpassung an die Auslastung der Fritz!Box),
-                   #       settings_routes.py (Seite „Einstellungen“)
+                   #       settings_routes.py (Seite „Einstellungen“), accesslog.py + activity_routes.py (Seite „Aktivität“)
   client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
                    #         connection.py (Host-Adresse/Token speichern, Verbindung testen),
                    #         hostapi.py (Abfragen beim Host), browse_routes.py + selection.py (Durchsuchen,
@@ -271,8 +271,26 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   nicht entfernt, sondern zurückgestellt. Schutz: werden in einer
   Freigabe mehr als 20 % (einstellbar) der geladenen Dateien und mindestens 10 auf einmal entfernt, pausiert das
   Entfernen mit Warnung; Dashboard-Knopf „Trotzdem entfernen“ (`confirm_deletions`). Entfernt wird erst nach den
-  Downloads und nur bei fehlerfreiem, nicht abgebrochenem Lauf. „Vorschau: Was würde umbenannt oder entfernt?“
+  Downloads und nur bei fehlerfreiem, nicht abgebrochenem Lauf. „Vorschau: Was wird beim nächsten Sync umbenannt oder entfernt?“
   (`/settings/deletions/preview`) verändert nichts. Mit echtem Host (Indexer, echtes Umbenennen auf der Platte) geprüft
+- Sync-Zeitfenster (Client, Stufe 0.2): fertig. Einstellungen → Zeitplan: „Automatische Syncs nur in diesem
+  Zeitfenster“ mit Wochentagen und von/bis (auch über Mitternacht, gilt ab dem Starttag; gleiche Bausteine wie das
+  Bandbreitenlimit des Hosts), Zeit nach `TZ`. Außerhalb startet der Planer nichts. Läuft ein automatischer Sync
+  („Zeitplan“), wenn das Fenster zu Ende geht, hält ihn der Planer an (Prüfung alle 30 s; `.part`-Stücke bleiben),
+  Status „pausiert“; im nächsten Fenster geht es sofort dort weiter, wo es aufgehört hat. Von Hand gestartete Syncs
+  ignorieren das Fenster und laufen durch. Der erste Sync bleibt immer manuell. Das Dashboard zeigt das Fenster und
+  den nächsten Start (an das Fenster angepasst). Ungültige Eingaben speichern nichts (auch nicht den Abstand)
+- Host-Aktivität (Host): fertig. Seite „Aktivität“ (Menüpunkt): gerade gesendet; je Client Status, zuletzt verbunden
+  (Adresse), heute und in den letzten 7 Tagen geladene Menge und Dateien (Tabelle `traffic_daily`, 90 Tage, Datum nach
+  `TZ`); Zugriffe (Tabelle `access_log`, die letzten 5.000, Filter Alles / Downloads / Abgewiesen) und die letzten
+  Scans. Protokolliert werden: Downloads (am Ende, mit der wirklich gesendeten Menge, „abgebrochen“ bei Teilmengen,
+  nicht bei HEAD), abgerufene Dateilisten, abgewiesene Versuche (falscher/widerrufener Token, falscher Standort mit
+  Clientname) und Sperren. Gleiche abgewiesene Versuche innerhalb von 10 Minuten werden zu einem Eintrag mit Zähler
+  (×N) zusammengefasst, damit Rauschen aus dem Internet das Protokoll nicht verdrängt; Anfragen ganz ohne Token werden
+  nicht protokolliert, Token selbst nie. Ein Fehler im Protokoll stört nie die eigentliche Anfrage.
+  Dabei behoben (seit 0.0.17): Legt der Empfänger mitten im Download auf, merkte der Host das nicht (uvicorn verwirft
+  die Daten still, `FileResponse` achtet nicht darauf) und „sendete“ bis zum Dateiende weiter. Das hielt Plätze im
+  gemeinsamen Bandbreitenlimit besetzt. `ThrottledFileResponse` hört jetzt auf das Auflegen und hört sofort auf
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

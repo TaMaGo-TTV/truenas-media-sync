@@ -79,6 +79,7 @@ NAV = {
         ("Dashboard", "/", "home"),
         ("Freigaben", "/shares", "folder"),
         ("Clients", "/clients", "users"),
+        ("Aktivität", "/activity", "activity"),
         ("Einstellungen", "/settings", "settings"),
     ],
     "client": [

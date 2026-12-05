@@ -57,7 +57,9 @@ def test_seiten_brauchen_login(make_client, method, path):
 def test_host_hat_diese_seiten_nicht(make_client):
     h = make_client("host")
     h.post("/login", data={"password": PASSWORD})
-    assert h.get("/activity").status_code == 404 and h.post("/sync/start").status_code == 404
+    page = h.get("/activity")  # der Host hat eine eigene Aktivität (Zugriffe), nicht die des Clients
+    assert page.status_code == 200 and "Zugriffe" in page.text and "Letzte Läufe" not in page.text
+    assert h.post("/sync/start").status_code == 404
 
 
 def test_menue_hat_aktivitaet(web):

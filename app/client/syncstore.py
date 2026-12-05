@@ -13,6 +13,7 @@ OK = "ok"
 ERROR = "fehler"
 CANCELLED = "abgebrochen"  # vom Benutzer gestoppt
 INTERRUPTED = "unterbrochen"  # Neustart/Update mitten im Lauf
+PAUSED = "pausiert"  # das Sync-Zeitfenster ist zu Ende; geht im nächsten Zeitfenster weiter
 
 
 def utc_now() -> datetime:
