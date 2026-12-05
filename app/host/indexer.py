@@ -144,6 +144,19 @@ def share_totals(conn: sqlite3.Connection) -> dict[int, dict]:
     }
 
 
+def _baseline_done(conn: sqlite3.Connection, share_id: int) -> bool:
+    row = conn.execute("SELECT 1 FROM host_settings WHERE key = ?", (f"baseline_share_{share_id}",)).fetchone()
+    return row is not None
+
+
+def _set_baseline_done(conn: sqlite3.Connection, share_id: int) -> None:
+    conn.execute(
+        "INSERT INTO host_settings (key, value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value = '1'",
+        (f"baseline_share_{share_id}",),
+    )
+    conn.commit()
+
+
 def last_run(conn: sqlite3.Connection) -> sqlite3.Row | None:
     return conn.execute("SELECT * FROM scan_runs ORDER BY id DESC LIMIT 1").fetchone()
 
@@ -482,6 +495,8 @@ class Indexer:
         problems: list[str] = []
         batch: list[tuple[str, int, int]] = []
         seen = 0
+        # Der erste vollständige Scan einer Freigabe ist die Ausgangslage: Diese Dateien sind nicht „neu“.
+        baseline = not _baseline_done(conn, share.id)
         try:
             for item in iter_files(root, self._cancel.is_set, problems.append):
                 batch.append(item)
@@ -490,10 +505,10 @@ class Indexer:
                     self._progress.files_seen += 1
                     self._progress.bytes_seen += item[1]
                 if len(batch) >= BATCH:
-                    self._flush(conn, share.id, run_id, batch, stats)
+                    self._flush(conn, share.id, run_id, batch, stats, baseline)
                     batch = []
             if batch:
-                self._flush(conn, share.id, run_id, batch, stats)
+                self._flush(conn, share.id, run_id, batch, stats, baseline)
         except sqlite3.IntegrityError:
             conn.rollback()
             errors.append(f"{share.name}: wurde während des Scans entfernt.")
@@ -523,6 +538,8 @@ class Indexer:
         )
         conn.commit()
         stats["removed"] += cur.rowcount
+        if baseline:
+            _set_baseline_done(conn, share.id)
 
     def _flush(
         self,
@@ -531,6 +548,7 @@ class Indexer:
         run_id: int,
         batch: list[tuple[str, int, int]],
         stats: dict,
+        baseline: bool = False,
     ) -> None:
         marks = ",".join("?" * len(batch))
         existing = {
@@ -541,16 +559,17 @@ class Indexer:
             )
         }
         new, changed, same = [], [], []
+        added_at = None if baseline else format_time(utc_now())
         for path, size, mtime in batch:
             old = existing.get(path)
             if old is None:
-                new.append((share_id, path, size, mtime, run_id))
+                new.append((share_id, path, size, mtime, run_id, added_at))
             elif old != (size, mtime):
                 changed.append((size, mtime, run_id, share_id, path))
             else:
                 same.append((run_id, share_id, path))
         conn.executemany(
-            "INSERT INTO files (share_id, path, size, mtime_ns, seen_run) VALUES (?, ?, ?, ?, ?)", new
+            "INSERT INTO files (share_id, path, size, mtime_ns, seen_run, added_at) VALUES (?, ?, ?, ?, ?, ?)", new
         )
         # Geändert: Prüfsumme zurücksetzen, sie wird neu berechnet.
         conn.executemany(

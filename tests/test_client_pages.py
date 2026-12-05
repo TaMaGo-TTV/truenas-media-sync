@@ -342,7 +342,7 @@ def test_dashboard_zeigt_auswahl(web):
     toggle(web, "Filme")
     web.post("/rules/add", data={"kind": "exclude", "pattern": "*.nfo"})
     page = web.get("/").text
-    assert "1 Ordner" in page and "1 Regel" in page
+    assert "1 Auswahl" in page and "1 Regel" in page
 
 
 # --- Echter Durchlauf gegen einen laufenden Host --------------------------------------

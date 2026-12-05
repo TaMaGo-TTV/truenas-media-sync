@@ -16,7 +16,7 @@
   </div>
   <div class="card">
     <div class="label">Auswahl</div>
-    <div class="value">{{ selections|length }} Ordner</div>
+    <div class="value">{{ selections|length }} Auswahl{{ "en" if selections|length != 1 }}</div>
     <div class="muted">{{ rule_count }} Regel{{ "n" if rule_count != 1 }} · <a href="/library">Bibliothek</a> · <a href="/rules">Filter</a></div>
   </div>
   <div class="card ringcard">

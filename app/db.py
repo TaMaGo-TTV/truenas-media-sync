@@ -254,6 +254,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _add_column(conn, "clients", "last_ip", "TEXT")
     _add_column(conn, "clients", "blocked_ip", "TEXT")
     _add_column(conn, "clients", "blocked_at", "TEXT")
+    # Host: wann eine Datei zum ersten Mal gesehen wurde (UTC). NULL = schon vor dem Update oder beim ersten Scan der
+    # Freigabe da, gilt also nicht als „neu“.
+    _add_column(conn, "files", "added_at", "TEXT")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_files_added ON files (added_at) WHERE added_at IS NOT NULL")
+    conn.commit()
 
 
 def get_db(request: Request) -> Iterator[sqlite3.Connection]:

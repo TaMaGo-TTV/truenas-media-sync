@@ -324,6 +324,19 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   dieselbe Auswahl wie bisher, `selections`). Tippen aufs Bild öffnet „Ordner und Dateien“ (`/browse`, Dateien jetzt offen
   sichtbar). Regeln (`/rules`) bleiben als Seite erreichbar (Link in der Bibliothek), nur nicht mehr im Menü. Noch keine
   Poster/Tags (Phase 4). Dieselbe Auswahl und derselbe Sync wie vorher: nichts am Sync geändert
+- Neugestaltung Phase 3 (0.0.28): fertig. Host: Spalte `files.added_at` (UTC, wann die Datei zum ersten Mal gesehen
+  wurde). Der erste vollständige Scan einer Freigabe ist die Ausgangslage (NULL = nicht „neu“; Merker `baseline_share_<id>`
+  in `host_settings`, ein abgebrochener erster Scan zählt noch nicht), ebenso alles, was schon vor dem Update da war.
+  `GET /api/new?days=30` (1–90; nur Freigaben des Clients, nur fertige Dateien, neueste zuerst, höchstens 5.000, `truncated`).
+  Client: Menüpunkt „Neu“ (`/new`, `new_routes.py`, `news.py`): neue Dateien werden zu Titeln gruppiert (oberster Ordner;
+  Datei direkt in der Freigabe = eigener Titel; zweiter Ordner = Staffel), nach Heute/Gestern/Diese Woche/Älter (Zeitzone TZ),
+  Zeitraum 30/7/1 Tage, „Nur, was ich noch nicht habe“. Auswahl je Titel: einzelne Folgen (Auswahl der Datei, einmalig),
+  Staffel (Auswahl des Staffel-Ordners = Abonnement: spätere Folgen kommen mit), Serie/Film (Titel-Ordner). Das sind dieselben
+  `selections` wie in der Bibliothek (ein Eintrag darf jetzt auch eine einzelne Datei sein; `covers()` und der Sync
+  verstehen das schon). Rückgängig nimmt genau diese Einträge heraus, nie Einträge eines größeren Ordners. Der Client holt
+  die Liste bei jedem Klick neu vom Host und vertraut keinen Pfaden aus dem Formular. Ein Host ohne `/api/new` gilt als „zu alt“.
+  Mit echtem Host und echtem Client geprüft (Ausgangslage, neue Folge, Staffel abonnieren, Sync lädt nur diese Staffel).
+  Noch ohne Zähler am Menüpunkt
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

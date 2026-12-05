@@ -3,6 +3,7 @@
 import os
 import sqlite3
 import stat
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
@@ -15,7 +16,7 @@ from app.host import clients as clients_mod
 from app.host import shares as shares_mod
 from app.host.bandwidth import ThrottledFileResponse, local_now
 from app.host.clients import Client
-from app.host.indexer import ready_filter
+from app.host.indexer import format_time, ready_filter, utc_now
 from app.host.shares import Share, ShareError
 
 SPEEDTEST_DEFAULT = 16 * 1024 * 1024
@@ -25,6 +26,9 @@ _SPEEDTEST_BLOCK = memoryview(os.urandom(1024 * 1024))  # nicht komprimierbar, e
 HASH_ALGORITHM = "xxh3-64"
 DEFAULT_PAGE = 5000
 MAX_PAGE = 20000
+NEW_MAX_DAYS = 90
+NEW_DEFAULT_DAYS = 30
+NEW_MAX_FILES = 5000
 
 router = APIRouter(prefix="/api", tags=["api"])
 bearer = HTTPBearer(auto_error=False)
@@ -175,6 +179,44 @@ def manifest(
         **({"all": True} if include_pending else {}),
         "files": [entry(r) for r in rows],
         "next": rows[-1]["id"] if more and rows else None,
+    }
+
+
+@router.get("/new")
+def new_files(
+    request: Request,
+    days: int = NEW_DEFAULT_DAYS,
+    limit: int = NEW_MAX_FILES,
+    client: Client = Depends(current_client),
+    db: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Dateien, die der Host in den letzten `days` Tagen neu gefunden hat (nur aus den Freigaben dieses Clients,
+    nur fertige Dateien). Neueste zuerst. Dateien, die schon vor dem ersten Scan da waren, gehören nicht dazu."""
+    days = max(1, min(days, NEW_MAX_DAYS))
+    limit = max(1, min(limit, NEW_MAX_FILES))
+    indexer = request.app.state.indexer
+    ready_sql, ready_params = ready_filter(indexer.hash_files)
+    cutoff = format_time(utc_now() - timedelta(days=days))
+    allowed = {sh.id: sh.name for sh in clients_mod.shares_of(db, client.id)}
+    _log(db, "liste", netutil.client_ip(request), client.name, status=200, dedupe=True)
+    if not allowed:
+        return {"days": days, "files": [], "truncated": False}
+    marks = ",".join("?" * len(allowed))
+    rows = db.execute(
+        f"SELECT f.share_id, f.path, f.size, f.added_at FROM files f WHERE f.share_id IN ({marks}) "
+        f"AND f.added_at IS NOT NULL AND f.added_at >= ? AND {ready_sql} "
+        "ORDER BY f.added_at DESC, f.id DESC LIMIT ?",
+        [*allowed, cutoff, *ready_params, limit + 1],
+    ).fetchall()
+    truncated = len(rows) > limit
+    return {
+        "days": days,
+        "truncated": truncated,
+        "files": [
+            {"share_id": r["share_id"], "share_name": allowed[r["share_id"]], "path": r["path"],
+             "size": r["size"], "added_at": r["added_at"]}
+            for r in rows[:limit]
+        ],
     }
 
 

@@ -268,3 +268,11 @@ label.check input { width: 22px; height: 22px; flex: none; margin: 0; accent-col
 }
 .sy.on { background: color-mix(in srgb, var(--ok) 18%, transparent); border-color: color-mix(in srgb, var(--ok) 55%, transparent); color: var(--ok); }
 .sy.part { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); }
+
+/* Neu */
+.newrow { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1rem; padding: .9rem 1rem; margin-bottom: .75rem; }
+.newposter { width: 52px; aspect-ratio: 2 / 3; padding: 0; border-radius: 10px; flex: none; }
+.newinfo { flex: 1 1 200px; min-width: 0; }
+.newinfo .muted { overflow: hidden; text-overflow: ellipsis; }
+.newact { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; flex: 1 1 280px; justify-content: flex-end; margin: 0; }
+.newact select { width: auto; margin: 0; min-width: 160px; }

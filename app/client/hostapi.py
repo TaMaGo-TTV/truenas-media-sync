@@ -84,6 +84,13 @@ class HostClient:
     def manifest(self) -> dict:
         return self._get("/api/manifest")
 
+    def new_files(self, days: int = 30) -> dict:
+        return self._get(
+            "/api/new",
+            {"days": days},
+            not_found="Dein Host ist noch zu alt für „Neu“. Bitte den Host auf die aktuelle Version bringen.",
+        )
+
     def tree(self, share_id: int, path: str = "") -> dict:
         return self._get(
             "/api/tree",

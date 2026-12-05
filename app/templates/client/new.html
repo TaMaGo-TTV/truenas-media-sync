@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Neu{% endblock %}
+{% block content %}
+<h1>Neu auf dem Host</h1>
+
+{% if no_host %}
+<div class="card"><p>Es ist noch kein Host eingetragen.</p><a class="btn btn-primary btn-wide" href="/settings">Host einrichten</a></div>
+{% elif error %}
+<div class="notice notice-error" role="alert">{{ error }}</div>
+<div class="actions"><a class="btn" href="{{ back }}">Noch einmal versuchen</a><a class="btn" href="/settings">Einstellungen</a></div>
+{% else %}
+<p class="muted">Was der Host in den letzten Tagen neu bekommen hat. Du wählst, was du davon willst.
+  Eine Staffel oder Serie wird abonniert: Folgen, die später dazukommen, lädt der Sync von selbst mit.</p>
+
+<nav class="chips" aria-label="Zeitraum">
+  {% for key, r in ranges.items() %}<a class="chip{% if key == range %} active{% endif %}" href="/new?range={{ key }}{% if only_open %}&open=1{% endif %}">{{ r[0] }}</a>{% endfor %}
+  <a class="chip{% if only_open %} active{% endif %}" href="/new?range={{ range }}{% if not only_open %}&open=1{% endif %}">Nur, was ich noch nicht habe</a>
+</nav>
+
+{% for g in groups %}
+<h2>{{ g.label }}</h2>
+{% for e in g["items"] %}
+<div class="card newrow">
+  <div class="pst {{ e.title|poster }} newposter" aria-hidden="true"></div>
+  <div class="newinfo">
+    <strong>{{ e.title }}</strong>
+    <div class="muted">{{ e.sub }} · {{ e.bytes|filesize }}{% if e.seasons|length == 1 %} · {{ e.seasons[0].split("/")[-1] }}{% endif %}</div>
+  </div>
+  {% if e.status in undoable %}
+  <div class="newact">
+    <span class="state-ok">✓ {{ done_text[e.status] }}</span>
+    <form method="post" action="/new/undo"><input type="hidden" name="share_id" value="{{ e.share_id }}"><input type="hidden" name="key" value="{{ e.key }}"><input type="hidden" name="back" value="{{ back }}"><button class="btn btn-ghost" type="submit">Rückgängig</button></form>
+  </div>
+  {% elif e.status == "indirect" %}
+  <div class="newact"><span class="state-ok">✓ {{ done_text["indirect"] }}</span></div>
+  {% else %}
+  <form method="post" action="/new/add" class="newact">
+    <input type="hidden" name="share_id" value="{{ e.share_id }}"><input type="hidden" name="key" value="{{ e.key }}"><input type="hidden" name="back" value="{{ back }}">
+    {% if e.status == "partial" %}<span class="state-part">teilweise gewählt</span>{% endif %}
+    {% set opts = e.options() %}
+    {% if opts|length > 1 %}
+    <select name="scope" aria-label="Was hinzufügen: {{ e.title }}">
+      {% for value, label in opts %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    {% else %}<input type="hidden" name="scope" value="{{ opts[0][0] }}">{% endif %}
+    <button class="btn btn-primary" type="submit">{% if opts|length == 1 %}{{ opts[0][1] }}{% else %}Hinzufügen{% endif %}</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="card"><p class="muted">{% if total and only_open %}Alles Neue ist schon dabei. 🎉{% elif total %}Nichts.{% else %}Der Host hat in diesem Zeitraum nichts Neues bekommen.{% endif %}</p></div>
+{% endfor %}
+<p class="muted">Gezählt wird ab dem ersten Scan einer Freigabe auf dem Host. Was schon vorher da war, steht in der <a href="/library">Bibliothek</a>.</p>
+{% endif %}
+{% endblock %}
