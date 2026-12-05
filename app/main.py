@@ -8,9 +8,10 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import __version__, web
+from app import __version__, notify_routes, web
 from app.combined import ModeDispatch
 from app.netutil import PrivateUiOnly
+from app.notify import Notifier
 from app.api import health
 from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
 from app.config import Settings, load_settings
@@ -78,12 +79,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.notifier = Notifier(settings.config_dir, settings.role)
     if settings.role == "client":
         app.state.sync_engine = SyncEngine(
             settings.config_dir,
             settings.data_dir,
             get_transport=lambda: app.state.http_transport,
             min_free_bytes=int(settings.min_free_gb * 1024**3),
+            notifier=app.state.notifier,
         )
     if settings.role == "host":
         app.state.policy = Policy(settings.config_dir)
@@ -98,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             watch_changes=settings.watch_changes,
             settle_seconds=settings.watch_settle_seconds,
             hash_workers=settings.hash_workers,
+            notifier=app.state.notifier,
         )
     app.state.login_limiter = LoginLimiter()
     app.state.api_limiter = LoginLimiter(max_failures=10)  # falsche Tokens
@@ -123,6 +127,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(web.router)
+    app.include_router(notify_routes.router)
 
     if settings.role == "host":
         from app.host import router as role_router

@@ -15,6 +15,7 @@ from app.client.hostapi import HostClient, HostError
 from app.client.kv import get_setting, set_setting
 from app.client.connection import SettingsError
 from app.db import get_db
+from app.notify_routes import page_context as notify_context
 from app.host.bandwidth import DAY_NAMES, format_minutes
 from app.web import flash, render
 
@@ -36,6 +37,7 @@ def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **ex
         "window": sync_mod.get_sync_window(db),
         "day_names": DAY_NAMES,
         "format_minutes": format_minutes,
+        "notify": notify_context(request, db),
         "delete": sync_mod.get_delete_settings(db),
         "delete_modes": sync_mod.DELETE_MODES,
     }

@@ -30,12 +30,24 @@ router = APIRouter(prefix="/api", tags=["api"])
 bearer = HTTPBearer(auto_error=False)
 
 
-def _log(db: sqlite3.Connection, *args, **kwargs) -> None:
-    """Protokoll schreiben. Ein Problem dabei darf nie die eigentliche Anfrage stören."""
+def _log(db: sqlite3.Connection, *args, **kwargs) -> bool:
+    """Protokoll schreiben. Ein Problem dabei darf nie die eigentliche Anfrage stören. True = neuer Eintrag."""
     try:
-        accesslog.log(db, *args, **kwargs)
+        return accesslog.log(db, *args, **kwargs)
     except sqlite3.Error:
-        pass
+        return False
+
+
+def _rejected(request: Request, db: sqlite3.Connection, kind: str, ip: str, client_name: str | None, note: str,
+              status: int) -> None:
+    """Abgewiesenen Zugriff protokollieren und, wenn es ein neuer Vorfall ist, aufs Handy melden."""
+    if _log(db, kind, ip, client_name, note=note, status=status, dedupe=True):
+        notifier = getattr(request.app.state, "notifier", None)
+        if notifier is not None:
+            try:
+                notifier.rejected(kind, ip, client_name, note)
+            except Exception:  # eine Benachrichtigung darf nie die Antwort stören
+                pass
 
 
 def current_client(
@@ -46,14 +58,14 @@ def current_client(
     limiter = request.app.state.api_limiter
     ip = netutil.client_ip(request)
     if limiter.is_locked(ip):
-        _log(db, "gesperrt", ip, note="Zu viele Fehlversuche", status=429, dedupe=True)
+        _rejected(request, db, "gesperrt", ip, None, "Zu viele Fehlversuche", 429)
         raise HTTPException(429, "Zu viele Fehlversuche. Bitte kurz warten.", headers={"Retry-After": "60"})
 
     try:
         client = clients_mod.authenticate(db, credentials.credentials if credentials else None, ip)
     except clients_mod.LocationDenied as denied:
         limiter.register_failure(ip)
-        _log(db, "abgewiesen", ip, denied.client.name, note="Standort nicht erlaubt", status=403, dedupe=True)
+        _rejected(request, db, "abgewiesen", ip, denied.client.name, "Standort nicht erlaubt", 403)
         raise HTTPException(
             403,
             "Der Token ist richtig, gilt aber nicht für diesen Standort. "
@@ -62,7 +74,7 @@ def current_client(
     if client is None:
         if credentials is not None:  # ein falscher Token zählt als Fehlversuch
             limiter.register_failure(ip)
-            _log(db, "abgewiesen", ip, note="Token ungültig oder widerrufen", status=401, dedupe=True)
+            _rejected(request, db, "abgewiesen", ip, None, "Token ungültig oder widerrufen", 401)
         raise HTTPException(
             401,
             "Token fehlt, ist ungültig oder wurde widerrufen.",

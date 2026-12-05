@@ -1,0 +1,62 @@
+<h2 id="benachrichtigungen">Benachrichtigungen</h2>
+<form method="post" action="/settings/notifications" class="card">
+  <p class="muted">Schickt dir eine Nachricht aufs Handy, wenn etwas passiert, das du wissen solltest, damit du nicht
+    nachsehen musst. Gesendet werden nur Zusammenfassungen, nie Dateinamen oder Tokens.</p>
+  {% if notify.last %}
+  <div class="muted">Letzte Nachricht: {{ notify.last.at|localtime }} ·
+    {% if notify.last.ok %}<span class="dot dot-ok"></span> angekommen{% else %}<span class="dot dot-error"></span> fehlgeschlagen ({{ notify.last.text }}){% endif %}</div>
+  {% endif %}
+
+  <div class="label">Dienst</div>
+  {% for value, label in notify.providers %}
+  <label class="check"><input type="radio" name="provider" value="{{ value }}" {% if value == notify.provider %}checked{% endif %}> {{ label }}</label>
+  {% endfor %}
+
+  <h3>ntfy</h3>
+  <p class="muted">Kostenlose App <strong>ntfy</strong> aufs Handy laden und dort das unten stehende Thema abonnieren.
+    Beim öffentlichen Server <span class="path">ntfy.sh</span> ist das Thema wie ein Passwort: Wer den Namen kennt, kann
+    mitlesen. Lass deshalb das zufällige Thema stehen oder nutze einen eigenen ntfy-Server.</p>
+  <label for="ntfy_url">Server</label>
+  <input id="ntfy_url" name="ntfy_url" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" value="{{ notify.ntfy_url }}">
+  <label for="ntfy_topic">Thema{% if notify.topic_is_suggestion %} (Vorschlag, zufällig){% endif %}</label>
+  <input id="ntfy_topic" name="ntfy_topic" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" value="{{ notify.ntfy_topic }}">
+  <label for="ntfy_token">Zugangs-Token (nur bei geschütztem Server)</label>
+  <input id="ntfy_token" name="ntfy_token" type="password" autocomplete="off" spellcheck="false"
+         placeholder="{% if notify.ntfy_token_hint %}gespeichert (…{{ notify.ntfy_token_hint }}), leer lassen zum Behalten{% else %}leer lassen, wenn der Server offen ist{% endif %}">
+
+  <h3>Telegram</h3>
+  <p class="muted">In Telegram mit <strong>@BotFather</strong> einen Bot anlegen und dessen Token hier eintragen.
+    Dem neuen Bot danach einmal eine Nachricht schreiben. Die Chat-ID (eine Zahl) erfährst du zum Beispiel bei
+    <strong>@userinfobot</strong>.</p>
+  <label for="tg_token">Bot-Token</label>
+  <input id="tg_token" name="tg_token" type="password" autocomplete="off" spellcheck="false"
+         placeholder="{% if notify.tg_token_hint %}gespeichert (…{{ notify.tg_token_hint }}), leer lassen zum Behalten{% else %}123456789:ABC…{% endif %}">
+  <label for="tg_chat">Chat-ID</label>
+  <input id="tg_chat" name="tg_chat" type="text" autocapitalize="none" autocomplete="off" spellcheck="false" value="{{ notify.tg_chat }}" placeholder="z. B. 123456789">
+
+  <h3>Wann?</h3>
+  {% for key, label, on in notify.events %}
+  <label class="check"><input type="checkbox" name="events" value="{{ key }}" {% if on %}checked{% endif %}> {{ label }}</label>
+  {% endfor %}
+  {% if notify.role == "client" %}
+  <label for="sync_done">Wenn ein Sync fertig ist</label>
+  <select id="sync_done" name="sync_done">
+    {% for value, label in notify.sync_done_modes %}<option value="{{ value }}" {% if value == notify.sync_done %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  {% else %}
+  <input type="hidden" name="sync_done" value="{{ notify.sync_done }}">
+  {% endif %}
+  <label for="notify_name">Name in den Nachrichten (optional)</label>
+  <input id="notify_name" name="name" type="text" autocomplete="off" maxlength="40" value="{{ notify.name }}"
+         placeholder="{{ 'Media Sync Host' if notify.role == 'host' else 'Media Sync Client' }}">
+  <p class="muted">Praktisch, wenn mehrere Geräte in dasselbe Thema schreiben.</p>
+
+  <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
+  <button class="btn btn-wide" type="submit" formaction="/settings/notifications/test">Testnachricht senden</button>
+</form>
+{% if notify.active or notify.ready %}
+<form method="post" action="/settings/notifications/reset" data-confirm="Alle Angaben zu den Benachrichtigungen löschen, auch die gespeicherten Tokens?"
+      onsubmit="return confirm(this.dataset.confirm);" style="margin-top:.5rem">
+  <button class="btn btn-danger" type="submit">Alles zu Benachrichtigungen löschen</button>
+</form>
+{% endif %}

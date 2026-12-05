@@ -448,7 +448,9 @@ class SyncEngine:
         get_transport: Callable[[], httpx.BaseTransport | None] = lambda: None,
         min_free_bytes: int = 1024**3,
         retry_delays: tuple[float, ...] = (2.0, 5.0, 15.0),
+        notifier=None,
     ) -> None:
+        self.notifier = notifier  # optional: meldet das Ende eines Laufs aufs Handy
         self.config_dir = config_dir
         self.data_dir = data_dir
         self._get_transport = get_transport
@@ -667,6 +669,11 @@ class SyncEngine:
             if error:
                 store.add_event(conn, run_id, "error", "fehler", None, error)
             store.finish_run(conn, run_id, status, totals, error)
+            if self.notifier is not None:
+                try:
+                    self.notifier.sync_finished(status, totals, error)
+                except Exception:  # eine Benachrichtigung darf nie den Sync stören
+                    log.exception("Benachrichtigung zum Sync fehlgeschlagen")
             conn.close()
             self._update(running=False, phase="", current="", speed=0.0)
         return run_id
