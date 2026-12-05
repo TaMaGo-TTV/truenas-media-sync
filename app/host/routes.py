@@ -5,6 +5,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
+from app import charts
 from app.auth import require_login
 from app.db import get_db
 from app.host import clients as clients_mod
@@ -34,10 +35,15 @@ def _scan_context(request: Request, db: sqlite3.Connection) -> dict:
 @router.get("/")
 def dashboard(request: Request, db: sqlite3.Connection = Depends(get_db)):
     settings = request.app.state.settings
+    share_stats = indexer_mod.share_totals(db)
+    share_parts = charts.donut_segments(
+        [(sh.name, share_stats.get(sh.id, {}).get("bytes", 0)) for sh in shares_mod.list_shares(db)]
+    )
     return render(
         request,
         "host/dashboard.html",
         share_count=len(shares_mod.list_shares(db)),
+        share_parts=share_parts,
         clients=clients_mod.list_clients(db),
         data_ok=settings.data_dir.is_dir(),
         data_dir=str(settings.data_dir),

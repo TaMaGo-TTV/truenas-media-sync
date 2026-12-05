@@ -457,6 +457,7 @@ class SyncEngine:
         self.min_free_bytes = min_free_bytes
         self.retry_delays = retry_delays
         self._disk_free: Callable[[Path], int] = lambda p: shutil.disk_usage(p).free
+        self._disk_total: Callable[[Path], int] = lambda p: shutil.disk_usage(p).total
         self._local_now: Callable[[], datetime] = local_now  # Ortszeit (Zeitzone TZ), Tests tauschen es aus
         self._window_closed = False
 
@@ -635,14 +636,17 @@ class SyncEngine:
         """Zielordner und freier Platz für die Anzeige."""
         subdir = get_subdir(conn)
         path = self.data_dir / subdir if subdir else self.data_dir
-        free = None
+        free = total = None
         for candidate in (path, self.data_dir):
             try:
                 free = self._disk_free(candidate)
+                total = self._disk_total(candidate)
                 break
             except OSError:
                 continue
-        return {"path": str(path), "free": free, "exists": self.data_dir.is_dir()}
+        used_percent = round((total - free) * 100 / total) if total and free is not None and total >= free else None
+        return {"path": str(path), "free": free, "total": total, "used_percent": used_percent,
+                "exists": self.data_dir.is_dir()}
 
     # -- Ein Lauf --
 

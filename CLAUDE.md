@@ -311,7 +311,12 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   und Manifest (`/manifest.webmanifest`, ohne Login, Icons 192/512) mit Mini-Service-Worker (`/sw.js`, speichert nichts) –
   dadurch „Zum Startbildschirm hinzufügen“. Farbschemas Mitternacht (Standard), OLED, Wald, Violett, Bernstein, Hell:
   Einstellungen → Darstellung (Host und Client), gemerkt je Browser (localStorage `theme`). Neues Aussehen (Karten,
-  Seitenleiste mit Logo). NOCH NICHT: Ringdiagramme, Tabs in den Einstellungen, scrollbare Aktivität (Phase 1b), danach
+  Seitenleiste mit Logo).
+- Neugestaltung Phase 1b (0.0.25): fertig. Ringdiagramme (`app/charts.py`, `templates/_charts.html`): Host-Dashboard
+  Prüfsummen (Ring) und Speicher je Freigabe (Kreis, höchstens 4 Teile, Rest „Weitere“), Client-Dashboard Speicher am Ziel
+  (belegt in %, gelb ab 85 %, rot ab 95 %). Einstellungen in Tabs (`tabs.js`: Abschnitte `.tabpane`; ohne Skript alles
+  untereinander; Sprungmarken wie `#geloescht` öffnen den richtigen Tab; letzter Tab wird je Sitzung gemerkt). Host-Aktivität:
+  Scans stehen über den Zugriffen, die Zugriffe liegen in einer Box mit eigener Bildlaufleiste. NOCH NICHT: Danach
   Bibliothek/Neu/Metadaten/Automatik (MyAnimeList zuerst, dann AniList; eigene Zielordner je Tag wie „Anime R“)
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)

@@ -88,3 +88,80 @@ def test_internet_sieht_manifest_nicht(make_client):
     c = make_client("host")
     r = c.get("/manifest.webmanifest", headers={"X-Forwarded-For": "8.8.8.8", "X-Forwarded-Proto": "https"})
     assert r.status_code == 404
+
+
+# --- Phase 1b: Ringe, Tabs, scrollbare Aktivität ---
+from app import charts  # noqa: E402
+
+
+def test_ring_laenge_wird_begrenzt():
+    assert charts.ring_dash(0) == 0
+    assert charts.ring_dash(100) == round(charts.CIRCUMFERENCE, 1)
+    assert charts.ring_dash(250) == charts.ring_dash(100)
+    assert charts.ring_dash(-5) == 0
+    assert charts.ring_dash(50) == round(charts.CIRCUMFERENCE / 2, 1)
+    for unsinn in (None, "abc", float("nan")):
+        assert charts.ring_dash(unsinn) == 0
+
+
+def test_donut_teile_summieren_sich_zum_ganzen_kreis():
+    parts = charts.donut_segments([("Animes", 5.8), ("Filme", 8.4)])
+    assert [p["name"] for p in parts] == ["Filme", "Animes"]
+    assert sum(p["dash"] for p in parts) == pytest.approx(charts.CIRCUMFERENCE, abs=0.2)
+    assert parts[0]["offset"] == 0 and parts[1]["offset"] == -parts[0]["dash"]
+    assert sum(p["percent"] for p in parts) in (99, 100, 101)
+
+
+def test_donut_fasst_ab_dem_fuenften_teil_zusammen():
+    parts = charts.donut_segments([(f"F{i}", 10 + i) for i in range(7)])
+    assert len(parts) == 4 and parts[-1]["name"] == "Weitere" and parts[-1]["color"] == charts.OTHER_COLOR
+    assert sum(p["dash"] for p in parts) == pytest.approx(charts.CIRCUMFERENCE, abs=0.5)
+
+
+def test_donut_ohne_daten_und_leere_teile():
+    assert charts.donut_segments([]) == []
+    assert charts.donut_segments([("A", 0), ("B", 0)]) == []
+    assert [p["name"] for p in charts.donut_segments([("A", 0), ("B", 3)])] == ["B"]
+
+
+def test_host_dashboard_zeigt_ringe(logged_in):
+    from app.db import connect
+    from app.host import shares as sh
+    config = logged_in.app.state.settings.config_dir
+    conn = connect(config)
+    sh.add_share(conn, logged_in.app.state.settings.data_dir, "Animes", "Animes")
+    conn.close()
+    page = logged_in.get("/").text
+    assert "Speicher je Freigabe" in page and "stroke-dasharray" in page and 'class="rw"' in page
+
+
+def test_host_dashboard_ohne_freigaben_bricht_nicht(logged_in):
+    page = logged_in.get("/")
+    assert page.status_code == 200 and "Noch nichts gescannt" in page.text
+
+
+def test_einstellungen_haben_tabs(logged_in, make_client):
+    page = logged_in.get("/settings").text
+    for tab in ("tab-band", "tab-fritz", "tab-meld", "tab-dar"):
+        assert f'id="{tab}"' in page, tab
+    assert "/static/tabs.js" in page
+    c = make_client("client")
+    c.post("/login", data={"password": PASSWORD})
+    cp = c.get("/settings").text
+    for tab in ("tab-verb", "tab-sync", "tab-meld", "tab-dar"):
+        assert f'id="{tab}"' in cp, tab
+    assert 'id="geloescht"' in cp and 'id="benachrichtigungen"' in page
+
+
+def test_tabs_skript_ist_da(client):
+    r = client.get("/static/tabs.js")
+    assert r.status_code == 200 and "tabpane" in r.text and "hashchange" in r.text
+
+
+def test_aktivitaet_scrollbox_und_scans_vor_zugriffen(logged_in):
+    page = logged_in.get("/activity").text
+    assert page.index("<h2>Scans</h2>") < page.index("<h2>Zugriffe</h2>")
+    assert logged_in.get("/api/me", headers={"Authorization": "Bearer falsch"}).status_code == 401
+    page = logged_in.get("/activity").text
+    assert 'class="scrollbox"' in page and "Abgewiesen" in page or "abgewiesen" in page.lower()
+    assert "scrollbox" in (Path(__file__).parent.parent / "app" / "templates" / "host" / "activity.html").read_text()
