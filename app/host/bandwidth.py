@@ -276,22 +276,67 @@ class Throttle:
 
 
 class ThrottledFileResponse(FileResponse):
-    """Wie FileResponse (mit Range), aber jeder Block wartet auf seinen Platz im gemeinsamen Limit."""
+    """Wie FileResponse (mit Range), aber jeder Block wartet auf seinen Platz im gemeinsamen Limit.
 
-    def __init__(self, *args, throttle: Throttle | None = None, **kwargs) -> None:
+    `on_finish(gesendete_bytes, vollstaendig)` wird am Ende aufgerufen (auch wenn der Empfänger abbricht), in einem
+    eigenen Thread, damit das Schreiben in die Datenbank die Übertragung nicht bremst."""
+
+    def __init__(self, *args, throttle: Throttle | None = None, on_finish=None, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.throttle = throttle
+        self.on_finish = on_finish
 
     async def __call__(self, scope, receive, send) -> None:
         throttle = self.throttle
-        if throttle is None:
-            return await super().__call__(scope, receive, send)
+        sent = 0
+        complete = False
 
         async def paced(message) -> None:
-            if message["type"] == "http.response.body" and message.get("body"):
-                delay = throttle.reserve(len(message["body"]))
+            nonlocal sent, complete
+            if message["type"] != "http.response.body":
+                return await send(message)
+            body = message.get("body") or b""
+            if body and throttle is not None:
+                delay = throttle.reserve(len(body))
                 if delay > 0:
                     await anyio.sleep(delay)
             await send(message)
+            sent += len(body)
+            if not message.get("more_body", False):
+                complete = True
 
-        await super().__call__(scope, receive, paced)
+        # Starlettes FileResponse merkt nicht, wenn der Empfänger auflegt (uvicorn verwirft die Daten dann still).
+        # Ohne das liefe die Übertragung bis zum Ende weiter und würde das gemeinsame Limit blockieren.
+        failure: list[Exception] = []
+
+        async with anyio.create_task_group() as group:
+
+            async def stream() -> None:
+                try:
+                    await FileResponse.__call__(self, scope, receive, paced)
+                except OSError:
+                    pass  # Empfänger weg (neuere ASGI-Server melden das so)
+                except Exception as exc:
+                    failure.append(exc)
+                finally:
+                    group.cancel_scope.cancel()
+
+            async def listen_for_disconnect() -> None:
+                while True:
+                    if (await receive())["type"] == "http.disconnect":
+                        break
+                group.cancel_scope.cancel()
+
+            group.start_soon(stream)
+            group.start_soon(listen_for_disconnect)
+
+        try:
+            if failure:
+                raise failure[0]
+        finally:
+            if self.on_finish is not None and (sent or complete):
+                with anyio.CancelScope(shield=True):  # auch nach einem Abbruch noch eintragen
+                    try:
+                        await anyio.to_thread.run_sync(self.on_finish, sent, complete)
+                    except Exception:  # das Protokoll darf nie eine Übertragung stören
+                        pass

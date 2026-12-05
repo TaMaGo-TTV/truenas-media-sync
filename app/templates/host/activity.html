@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Aktivität{% endblock %}
+{% block content %}
+<h1>Aktivität</h1>
+
+<div class="card">
+  <div class="label">Gerade gesendet (alle Clients zusammen)</div>
+  <div class="value">{{ speed|filesize }}/s</div>
+  <div class="muted">Die Zahlen zu Geschwindigkeit und Limit stehen unter „Einstellungen“.</div>
+</div>
+
+<h2>Clients</h2>
+{% if clients %}
+<div class="grid">
+  {% for c in clients %}
+  <div class="card">
+    <div class="value">
+      {% if c.client.active %}<span class="dot dot-ok"></span>{% else %}<span class="dot dot-error"></span>{% endif %}
+      {{ c.client.name }}
+    </div>
+    <div class="muted">
+      {% if c.client.last_seen_at %}Zuletzt verbunden: {{ c.client.last_seen_at|localtime }}{% if c.client.last_ip %} · <span class="path">{{ c.client.last_ip }}</span>{% endif %}
+      {% else %}Noch nie verbunden{% endif %}
+    </div>
+    <div class="muted">Heute geladen: {{ c.today_bytes|filesize }} ({{ c.today_files|dateien }})</div>
+    <div class="muted">Letzte 7 Tage: {{ c.week_bytes|filesize }} ({{ c.week_files|dateien }})</div>
+    {% if not c.client.active %}<div class="muted state-bad">Token widerrufen</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Noch kein Client angelegt.</p></div>
+{% endif %}
+
+<h2>Zugriffe</h2>
+<nav class="tabs" aria-label="Filter">
+  {% for key, label in views %}<a class="tab{% if key == view %} active{% endif %}" href="/activity?view={{ key }}">{{ label }}</a>{% endfor %}
+</nav>
+{% if entries %}
+<div class="card list">
+  {% for e in entries %}
+  <div class="row event">
+    <span class="dot {% if e.kind in ('abgewiesen', 'gesperrt') %}dot-error{% elif e.note %}dot-wait{% else %}dot-ok{% endif %}"></span>
+    <div class="tree-link">
+      <span><strong>{{ kind_labels.get(e.kind, e.kind) }}</strong>{% if e.count > 1 %} ×{{ e.count|number }}{% endif %}
+        {% if e.client_name %} · {{ e.client_name }}{% endif %}
+        {% if e.path %} · <span class="path">{{ e.share_name }}/{{ e.path }}</span>{% endif %}</span>
+      <small class="muted">{{ e.at|localtime }}{% if e.ip %} · {{ e.ip }}{% endif %}{% if e.bytes %} · {{ e.bytes|filesize }}{% endif %}{% if e.note %} · {{ e.note }}{% endif %}</small>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">{% if view == "abgewiesen" %}Keine abgewiesenen Versuche. 🎉{% else %}Noch nichts protokolliert.{% endif %}</p></div>
+{% endif %}
+<p class="muted">Es werden die letzten 5.000 Einträge aufgehoben. Gleiche abgewiesene Versuche kurz hintereinander
+  werden zu einem Eintrag mit Zähler zusammengefasst. Zu einem Download steht, wie viel wirklich gesendet wurde.</p>
+
+<h2>Scans</h2>
+{% if scans %}
+<div class="grid">
+  {% for s in scans %}
+  <div class="card">
+    <div class="value">
+      {% if s.status == "ok" %}<span class="dot dot-ok"></span>{% elif s.status == "fehler" %}<span class="dot dot-error"></span>{% else %}<span class="dot dot-wait"></span>{% endif %}
+      {{ s.started_at|localtime }}
+    </div>
+    <div class="muted">{{ s.reason or "" }} · {{ s.status }}</div>
+    <div class="muted">{{ s.files_seen|dateien }} gesehen · {{ s.new_files|number }} neu · {{ s.changed_files|number }} geändert · {{ s.removed_files|number }} entfernt · {{ s.hashed|number }} Prüfsummen</div>
+    {% if s.error %}<div class="muted state-bad">{{ s.error }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Noch kein Scan gelaufen.</p></div>
+{% endif %}
+{% endblock %}

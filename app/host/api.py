@@ -9,10 +9,11 @@ from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app import netutil
-from app.db import get_db
+from app.db import connect, get_db
+from app.host import accesslog
 from app.host import clients as clients_mod
 from app.host import shares as shares_mod
-from app.host.bandwidth import ThrottledFileResponse
+from app.host.bandwidth import ThrottledFileResponse, local_now
 from app.host.clients import Client
 from app.host.indexer import ready_filter
 from app.host.shares import Share, ShareError
@@ -29,6 +30,14 @@ router = APIRouter(prefix="/api", tags=["api"])
 bearer = HTTPBearer(auto_error=False)
 
 
+def _log(db: sqlite3.Connection, *args, **kwargs) -> None:
+    """Protokoll schreiben. Ein Problem dabei darf nie die eigentliche Anfrage stören."""
+    try:
+        accesslog.log(db, *args, **kwargs)
+    except sqlite3.Error:
+        pass
+
+
 def current_client(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -37,12 +46,14 @@ def current_client(
     limiter = request.app.state.api_limiter
     ip = netutil.client_ip(request)
     if limiter.is_locked(ip):
+        _log(db, "gesperrt", ip, note="Zu viele Fehlversuche", status=429, dedupe=True)
         raise HTTPException(429, "Zu viele Fehlversuche. Bitte kurz warten.", headers={"Retry-After": "60"})
 
     try:
         client = clients_mod.authenticate(db, credentials.credentials if credentials else None, ip)
-    except clients_mod.LocationDenied:
+    except clients_mod.LocationDenied as denied:
         limiter.register_failure(ip)
+        _log(db, "abgewiesen", ip, denied.client.name, note="Standort nicht erlaubt", status=403, dedupe=True)
         raise HTTPException(
             403,
             "Der Token ist richtig, gilt aber nicht für diesen Standort. "
@@ -51,6 +62,7 @@ def current_client(
     if client is None:
         if credentials is not None:  # ein falscher Token zählt als Fehlversuch
             limiter.register_failure(ip)
+            _log(db, "abgewiesen", ip, note="Token ungültig oder widerrufen", status=401, dedupe=True)
         raise HTTPException(
             401,
             "Token fehlt, ist ungültig oder wurde widerrufen.",
@@ -96,6 +108,7 @@ def manifest(
     ready_sql, ready_params = ready_filter(indexer.hash_files)
 
     if share is None:
+        _log(db, "liste", netutil.client_ip(request), client.name, status=200, dedupe=True)
         shares = []
         for s in clients_mod.shares_of(db, client.id):
             row = db.execute(
@@ -199,9 +212,26 @@ def download(
     if row["hash"]:
         headers["X-File-Hash"] = row["hash"]
         headers["X-File-Hash-Algorithm"] = HASH_ALGORITHM
+    config_dir = request.app.state.settings.config_dir
+    ip, status = netutil.client_ip(request), 206 if request.headers.get("range") else 200
+    client_name, share_name = client.name, chosen.name
+
+    def on_finish(sent: int, completed: bool) -> None:
+        if not sent:  # Kopfabfrage (HEAD) oder nichts gesendet: kein Download
+            return
+        conn = connect(config_dir)  # eigene Verbindung: die der Anfrage ist dann vielleicht schon zu
+        try:
+            accesslog.log(conn, "datei", ip, client_name, path=rel, share_name=share_name, nbytes=sent,
+                          status=status, note=None if completed else "abgebrochen")
+            accesslog.add_traffic(conn, local_now().strftime("%Y-%m-%d"), client_name, sent, completed)
+        except sqlite3.Error:
+            pass
+        finally:
+            conn.close()
+
     return ThrottledFileResponse(
         full, media_type="application/octet-stream", stat_result=info, headers=headers,
-        throttle=getattr(request.app.state, "throttle", None),
+        throttle=getattr(request.app.state, "throttle", None), on_finish=on_finish,
     )
 
 
