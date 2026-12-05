@@ -77,6 +77,7 @@ class Window:
 class Active:
     limit_bps: int | None  # None = unbegrenzt
     source: str  # „Standard“ oder die Bezeichnung des Zeitfensters
+    adaptive: bool = False  # True: das Limit kommt aus der Anpassung an die Auslastung der Fritz!Box
 
 
 def format_minutes(minutes: int) -> str:
@@ -232,18 +233,29 @@ class Policy:
 class Throttle:
     """Ein gemeinsames Tempolimit für alle Downloads. Jeder Block bekommt einen Platz in der Warteschlange."""
 
-    def __init__(self, policy: Policy, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, policy: Policy, clock: Callable[[], float] = time.monotonic, adaptive=None) -> None:
         self.policy = policy
+        self.adaptive = adaptive  # optional: Monitor aus adaptive.py (Anpassung an die Auslastung)
         self._clock = clock
         self._lock = threading.Lock()
         self._next = 0.0
         self._sent: deque[tuple[float, int]] = deque()
+        self.total_bytes = 0  # alles, was seit dem Start gesendet wurde (für die Auslastungsrechnung)
+
+    def effective(self) -> Active:
+        """Das jetzt wirklich geltende Limit: das feste (Standard/Zeitfenster) und, falls niedriger, das angepasste."""
+        base = self.policy.current()
+        cap = self.adaptive.cap_bps() if self.adaptive is not None else None
+        if cap is not None and (base.limit_bps is None or cap < base.limit_bps):
+            return Active(cap, base.source, adaptive=True)
+        return base
 
     def reserve(self, nbytes: int) -> float:
         """Meldet `nbytes` zum Senden an und gibt zurück, wie viele Sekunden vorher zu warten sind."""
-        limit = self.policy.current().limit_bps
+        limit = self.effective().limit_bps
         now = self._clock()
         with self._lock:
+            self.total_bytes += nbytes
             self._sent.append((now, nbytes))
             while self._sent and now - self._sent[0][0] > SPEED_WINDOW:
                 self._sent.popleft()

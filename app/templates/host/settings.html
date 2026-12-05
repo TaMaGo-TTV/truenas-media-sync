@@ -11,7 +11,8 @@
     {% else %}<span class="dot dot-ok"></span> unbegrenzt{% endif %}
   </div>
   <div class="muted">
-    {% if active.source == "Standard" %}Standardlimit{% else %}Zeitfenster {{ active.source }}{% endif %}
+    {% if active.adaptive %}Angepasst an die Auslastung der Leitung (Fritz!Box)
+    {% elif active.source == "Standard" %}Standardlimit{% else %}Zeitfenster {{ active.source }}{% endif %}
     {% if active.limit_bps %}· etwa {{ bw.to_mbit(active.limit_bps) }} Mbit/s{% endif %}
   </div>
   <div class="muted">Gerade gesendet (alle Clients zusammen): {{ speed|filesize }}/s</div>
@@ -68,5 +69,47 @@
   <p class="muted">„Bis“ darf vor „Von“ liegen (z. B. 22:00 bis 06:00 gilt über Mitternacht).
     Das Fenster gilt ab dem Tag, an dem es beginnt.</p>
   <button class="btn btn-primary btn-wide" type="submit">Zeitfenster hinzufügen</button>
+</form>
+
+<h3>Anpassung an die Auslastung der Leitung</h3>
+<div class="card">
+  {% if monitor.enabled %}
+  <div class="label">Fritz!Box ({{ monitor.host }})</div>
+  <div class="value">
+    {% if monitor.ok %}<span class="dot dot-ok"></span> verbunden
+    {% elif monitor.error %}<span class="dot dot-error"></span> nicht verfügbar
+    {% else %}<span class="dot dot-wait"></span> misst …{% endif %}
+  </div>
+  {% if monitor.error %}<div class="muted">{{ monitor.error }}</div>
+  <div class="muted">Solange es nicht klappt, gilt die Mindestgeschwindigkeit von {{ bw.to_mbs(monitor.floor) }} MB/s.</div>{% endif %}
+  {% if monitor.ok and monitor.total is defined %}
+  <div class="muted">Upload insgesamt: {{ monitor.total|filesize }}/s · davon Media Sync: {{ monitor.own|filesize }}/s ·
+    von anderen: {{ monitor.other|filesize }}/s</div>
+  <div class="muted">Leitung: {{ monitor.capacity|filesize }}/s · Media Sync darf derzeit höchstens {{ monitor.target|filesize }}/s</div>
+  {% endif %}
+  {% endif %}
+  <p class="muted">Media Sync nimmt nur, was die Leitung gerade übrig hat: Streamt jemand bei Plex oder lädst du selbst
+    etwas hoch, wird der Sync sofort langsamer und danach wieder schneller. Die Zahlen liest der Host aus der
+    Fritz!Box (nur lesend, ohne Passwort). Das feste Limit oben bleibt als Obergrenze bestehen.</p>
+</div>
+
+<form method="post" action="/settings/adaptive" class="card">
+  <label class="check"><input type="checkbox" name="enabled" value="1" {% if adaptive_form.enabled %}checked{% endif %}>
+    Anpassung einschalten</label>
+  <label for="ahost">Adresse der Fritz!Box</label>
+  <input id="ahost" name="host" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ adaptive_form.host }}">
+  <p class="muted">Im Heimnetz meist <span class="path">192.168.178.1</span>. In der Fritz!Box muss unter
+    Heimnetz → Netzwerk → Netzwerkeinstellungen → Heimnetzfreigaben „Statusinformationen über UPnP übertragen“ an sein.</p>
+  <label for="reserve">Reserve in Prozent</label>
+  <input id="reserve" name="reserve" type="text" inputmode="numeric" autocomplete="off" value="{{ adaptive_form.reserve }}">
+  <p class="muted">So viel Prozent der Leitung bleiben immer frei, auch wenn sonst niemand sendet. 15 ist ein guter Anfang.</p>
+  <label for="floor">Mindestgeschwindigkeit in MB/s</label>
+  <input id="floor" name="floor" type="text" inputmode="decimal" autocomplete="off" value="{{ adaptive_form.floor }}">
+  <p class="muted">Der Sync bleibt nie unter diesem Tempo, auch wenn die Leitung voll ist. So bleibt er in Bewegung.</p>
+  <label for="capacity">Leitungsgeschwindigkeit in MB/s (leer = automatisch)</label>
+  <input id="capacity" name="capacity" type="text" inputmode="decimal" autocomplete="off" value="{{ adaptive_form.capacity }}" placeholder="automatisch aus der Fritz!Box">
+  <p class="muted">Normalerweise leer lassen. Nur eintragen, wenn die Fritz!Box eine falsche Geschwindigkeit meldet.</p>
+  <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
+  <button class="btn btn-wide" type="submit" formaction="/settings/adaptive/test">Verbindung zur Fritz!Box testen (ohne zu speichern)</button>
 </form>
 {% endblock %}

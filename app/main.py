@@ -13,6 +13,7 @@ from app.api import health
 from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
 from app.config import Settings, load_settings
 from app.client.sync import SyncEngine
+from app.host.adaptive import Monitor
 from app.host.bandwidth import Policy, Throttle
 from app.host.indexer import Indexer
 
@@ -29,12 +30,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if engine is not None:
             engine.mark_interrupted()  # Sync, der beim letzten Beenden noch lief
             engine.start_scheduler()
+        monitor = getattr(app.state, "monitor", None)
+        if monitor is not None:
+            monitor.start()
         indexer = getattr(app.state, "indexer", None)
         if indexer is not None:
             indexer.mark_interrupted()  # Lauf, der beim letzten Beenden noch aktiv war
             if settings.scan_interval_hours > 0 or settings.watch_changes:
                 indexer.start_scheduler()
         yield
+        if monitor is not None:
+            monitor.stop()
         if indexer is not None:
             indexer.stop()
         if engine is not None:
@@ -56,6 +62,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.role == "host":
         app.state.policy = Policy(settings.config_dir)
         app.state.throttle = Throttle(app.state.policy)
+        app.state.monitor = Monitor(settings.config_dir, app.state.throttle)
+        app.state.throttle.adaptive = app.state.monitor
         app.state.indexer = Indexer(
             settings.config_dir,
             settings.data_dir,

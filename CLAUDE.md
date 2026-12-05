@@ -12,13 +12,13 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 2. **Client wählt aus:** Der Client sieht eine Liste der freigegebenen Daten und filtert und wählt aus, was er haben will (Ordner, Dateitypen, Muster).
 3. **Sync statt Kopie:** Was schon vorhanden ist, wird nur noch auf Änderungen geprüft. Geladen wird nur, was neu ist oder sich geändert hat.
 4. **Einfache Bedienung:** Host und Client haben jeweils eine eigene Web-Oberfläche für ihre Einstellungen.
-5. **Läuft in Docker:** Beide Seiten laufen als Container auf TrueNAS und werden über Portainer verwaltet.
+5. **Läuft in Docker:** Beide Seiten laufen als Container auf TrueNAS und werden über Dockhand (vorher Portainer) verwaltet.
 6. **Sicher:** Der Host gibt nur lesend frei, jeder Client braucht einen eigenen Token, und außerhalb des eigenen Netzes läuft die Verbindung entweder über einen VPN-Tunnel (Tailscale/WireGuard) oder direkt über HTTPS (Nginx Proxy Manager) mit Token, der zusätzlich an den Standort des Clients gebunden werden kann.
 
 ### Vorgehen
 - Schrittweise aufbauen: erst eine Minimalversion (MVP), dann Feature für Feature erweitern.
 - Jedes Feature wird getestet, bevor das nächste dazukommt.
-- Entwicklung mit Claude Code über ein GitHub-Repo, Updates per „Pull & Redeploy“ in Portainer.
+- Entwicklung mit Claude Code über ein GitHub-Repo, Updates per „Pull & Redeploy“ in Dockhand.
 
 ---
 
@@ -26,7 +26,7 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 - **Backend:** Python 3.12 + FastAPI, Datenbank SQLite
 - **Frontend:** wird vom Backend ausgeliefert: Jinja-Templates + HTMX + Tailwind CSS (kein separater Build-Server). Live-Updates (Fortschritt) per Server-Sent Events.
 - **PWA:** Manifest + Service Worker → auf Handy/Tablet „zum Startbildschirm hinzufügen“
-- **Deployment:** ein Docker-Image, Rolle per Umgebungsvariable `ROLE=host` oder `ROLE=client`. GitHub Actions baut das Image und lädt es nach ghcr.io. Ausgerollt wird per Portainer-Stack (docker-compose).
+- **Deployment:** ein Docker-Image, Rolle per Umgebungsvariable `ROLE=host` oder `ROLE=client`. GitHub Actions baut das Image und lädt es nach ghcr.io. Ausgerollt wird per Stack (docker-compose) in Dockhand. Das Image ist privat; Dockhand braucht dafür unter Settings → Registries einen Eintrag für `ghcr.io` mit GitHub-Token (`read:packages`).
 - **Tests:** pytest. Jedes Feature bekommt Tests, bevor es als fertig gilt.
 
 ## 2. Basis-Features (MVP, Version 0.1)
@@ -91,7 +91,7 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 - Erst die Daten freigeben, ohne Schreibzugriff auf Host-Daten (Mounts `:ro`)
 - Erklärungen und Commit-Messages auf Deutsch
 - Jede Anleitung für mich mit allen Befehlen und Klicks einzeln ausschreiben (ich habe kaum Linux-Erfahrung)
-- Nach jedem Feature: kurze Anleitung, wie ich es in Portainer teste
+- Nach jedem Feature: kurze Anleitung, wie ich es in Dockhand teste
 
 ## 6. Projektstruktur
 ```
@@ -108,7 +108,8 @@ app/
   host/            # Host: routes.py (Seiten), shares.py (Freigaben), indexer.py (Scan + xxhash),
                    #       watcher.py (Änderungserkennung: Dateisystem-Überwachung + Ruhezeit),
                    #       clients.py (Clients, Tokens), locations.py (Standort-Bindung), client_routes.py (Seiten), api.py (Bearer-API),
-                   #       bandwidth.py (Bandbreitenlimit, Zeitfenster), settings_routes.py (Seite „Einstellungen“)
+                   #       bandwidth.py (Bandbreitenlimit, Zeitfenster), adaptive.py (Anpassung an die Auslastung der Fritz!Box),
+                   #       settings_routes.py (Seite „Einstellungen“)
   client/          # Client: routes.py (Dashboard), settings_routes.py (Einstellungen),
                    #         connection.py (Host-Adresse/Token speichern, Verbindung testen),
                    #         hostapi.py (Abfragen beim Host), browse_routes.py + selection.py (Durchsuchen,
@@ -121,7 +122,7 @@ docs/vpn/          # VPN (Tailscale): Stack-Vorlagen für Host und Client, Zugri
 docs/nginx/        # Direkte HTTPS-Verbindung über Nginx Proxy Manager (ohne VPN)
 tests/             # pytest-Tests
 Dockerfile
-docker-compose.yml # Beispiel-Stack für Portainer
+docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
 .github/workflows/ci.yml  # Tests + Image nach ghcr.io
 ```
 
@@ -205,7 +206,7 @@ docker-compose.yml # Beispiel-Stack für Portainer
   auf (wie Tailscale es tut). Fehlermeldungen unterscheiden „Proxy nicht erreichbar“ und „Proxy erreicht den Host
   nicht“ (mit Hinweis, wenn in der Adresse der Port fehlt; Tailscale meldet jeden Fehlschlag als „General SOCKS
   server failure“). Vorlagen in `docs/vpn/`: Tailscale-Container im Userspace-Modus, kein /dev/net/tun und keine Rechte
-  nötig (am Jail ändert sich nichts). Host: Tailscale reicht Port 8088 aus dem VPN an die App weiter
+  nötig (am Server ändert sich nichts). Host: Tailscale reicht Port 8088 aus dem VPN an die App weiter
   (`TS_SERVE_CONFIG`, TCP-Weiterleitung). Client: `TS_SOCKS5_SERVER`. Zugriffsregeln: Tag `mediasync-client`
   darf nur `mediasync-host:8088`. Mit Tests geprüft: der Proxy-Weg (echter SOCKS5-Testserver), die Vorlagen
   (gültig, Ports passen). NICHT geprüft: Tailscale selbst (Container-Variablen, TCP-Weiterleitung, Namen im VPN)
@@ -235,7 +236,16 @@ docker-compose.yml # Beispiel-Stack für Portainer
   wird beim Senden in `ThrottledFileResponse` durchgesetzt (Range bleibt erhalten), wirkt sofort auch auf laufende
   Downloads (Einstellung 5 s zwischengespeichert, Speichern setzt sie sofort zurück). Der Geschwindigkeitstest ist
   ausgenommen. Die Seite zeigt das aktuell gültige Limit und die Sendegeschwindigkeit der letzten 5 s.
-  NOCH NICHT gebaut: die Drosselung nach der Auslastung der Fritz!Box (nächster Schritt, braucht eine echte Messung)
+- Anpassung an die Auslastung (Host, Stufe 0.2): fertig. Der Host liest alle 2 s per UPnP (`GetAddonInfos`,
+  Port 49000, nur lesend, ohne Passwort; in der Fritz!Box muss „Statusinformationen über UPnP übertragen“ an sein)
+  den 64-Bit-Zähler der gesendeten Bytes und die Upload-Geschwindigkeit der Leitung. Upload der anderen =
+  Zähler-Unterschied/Zeit − eigener Upload × 1,05 (Köpfe). Erlaubt für Media Sync = (Leitung × (1 − Reserve) −
+  Upload der anderen) / 1,05, nie unter der Mindestgeschwindigkeit (Standard 0,5 MB/s, Reserve 15 %). Anstieg
+  der anderen wirkt sofort, Abfall nur nach und nach (Faktor 0,7 je Messung). Das feste Limit (Standard/Zeitfenster)
+  bleibt Obergrenze, es gilt das niedrigere. Ohne frische Messung (länger als 20 s) gilt die Mindestgeschwindigkeit.
+  Zähler-Rücksetzung (Neustart der Box) wird übersprungen, 32-Bit-Zähler älterer Boxen laufen über. Adresse der
+  Fritz!Box: nur Heimnetz-IPv4 oder `fritz.box`. Mit einem echten Serverstart gegen eine Fritz!Box-Attrappe geprüft
+  (Fremd-Upload 0 → 4,38 MB/s, 3 MB/s → 1,52 MB/s). Mit einer echten Fritz!Box im Dauerbetrieb noch nicht
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
