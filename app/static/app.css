@@ -1,16 +1,24 @@
 /* Mobile-First. Dunkel ist Standard, hell per Umschalter. */
+/* Farbschemas. Dunkel („Mitternacht“) ist der Start. Gewählt wird in Einstellungen → Darstellung. */
 :root, [data-theme="dark"] {
-  --bg: #0f1419; --surface: #182029; --border: #2a3541; --text: #e6edf3; --muted: #93a1b0;
-  --accent: #3b82f6; --accent-text: #ffffff;
-  --ok: #22c55e; --run: #3b82f6; --wait: #eab308; --error: #ef4444;
+  --bg: #0a0f1e; --surface: #111a30; --surface2: #18243f; --border: #25344f; --text: #e9eefb; --muted: #9aa9c9;
+  --accent: #6b93ff; --accent-text: #0a0f1e;
+  --ok: #34d399; --run: #60a5fa; --wait: #fbbf24; --error: #f87171;
+  --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #9887ef;
 }
+[data-theme="oled"] { --bg: #000000; --surface: #0b0b10; --surface2: #15151c; --border: #25252f; --text: #f2f4fa; --muted: #9a9fb0; --accent: #7b9bff; --accent-text: #0a0f1e; --ok: #34d399; --run: #60a5fa; --wait: #fbbf24; --error: #f87171; --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #9887ef; }
+[data-theme="wald"] { --bg: #08130f; --surface: #0f1f19; --surface2: #172d24; --border: #254036; --text: #e9eefb; --muted: #9bb8aa; --accent: #34d399; --accent-text: #06140e; --ok: #34d399; --run: #60a5fa; --wait: #fbbf24; --error: #f87171; --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #9887ef; }
+[data-theme="violett"] { --bg: #120a1f; --surface: #1b1230; --surface2: #261a40; --border: #38275c; --text: #efeafb; --muted: #b3a3d6; --accent: #a78bfa; --accent-text: #120a1f; --ok: #34d399; --run: #60a5fa; --wait: #fbbf24; --error: #f87171; --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #9887ef; }
+[data-theme="bernstein"] { --bg: #14100a; --surface: #1e1810; --surface2: #2a2116; --border: #40321f; --text: #f6efe3; --muted: #c2ae90; --accent: #fbbf24; --accent-text: #14100a; --ok: #34d399; --run: #60a5fa; --wait: #fbbf24; --error: #f87171; --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #9887ef; }
 [data-theme="light"] {
-  --bg: #f4f6f8; --surface: #ffffff; --border: #d5dce3; --text: #17202a; --muted: #5b6b7a;
-  --accent: #2563eb; --accent-text: #ffffff;
-  --ok: #16a34a; --run: #2563eb; --wait: #ca8a04; --error: #dc2626;
+  --bg: #eef2fa; --surface: #ffffff; --surface2: #f3f6fc; --border: #d9e1f0; --text: #0f1730; --muted: #53607f;
+  --accent: #2f5fe3; --accent-text: #ffffff;
+  --ok: #0b7a52; --run: #1d5fc7; --wait: #8a5a00; --error: #b42323;
+  --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #6a4ce2;
 }
 * { box-sizing: border-box; }
-html { color-scheme: dark light; }
+html { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -40,6 +48,7 @@ code { background: var(--bg); padding: .1rem .35rem; border-radius: 4px; }
   padding-bottom: env(safe-area-inset-bottom);
 }
 .nav-brand { display: none; }
+.nav-brand img { width: 36px; height: 36px; border-radius: 11px; }
 .nav-item {
   flex: 1; min-height: 56px; min-width: 44px; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 2px; text-decoration: none;
@@ -47,6 +56,7 @@ code { background: var(--bg); padding: .1rem .35rem; border-radius: 4px; }
 }
 .nav-item svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .nav-item.active { color: var(--accent); }
+@media (min-width: 1024px) { .nav-item { border-radius: 12px; margin: 0 .6rem .15rem; } .nav-item.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); } .nav-item.active svg { color: var(--accent); } }
 
 /* Tablet: schmale Icon-Leiste links */
 @media (min-width: 640px) {
@@ -61,7 +71,7 @@ code { background: var(--bg); padding: .1rem .35rem; border-radius: 4px; }
 @media (min-width: 1024px) {
   .main { margin-left: 220px; }
   .nav { width: 220px; }
-  .nav-brand { display: block; padding: 1rem; font-weight: 700; font-size: 1.1rem; }
+  .nav-brand { display: flex; align-items: center; gap: .7rem; padding: 1rem; font-weight: 700; font-size: 1.1rem; }
   .nav-item { flex-direction: row; justify-content: flex-start; gap: .75rem; padding: 0 1rem; font-size: 1rem; min-height: 48px; }
 }
 
@@ -70,8 +80,8 @@ code { background: var(--bg); padding: .1rem .35rem; border-radius: 4px; }
 @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1024px) { .grid { grid-template-columns: repeat(3, 1fr); } }
 .card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  padding: 1rem; margin-bottom: 1rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+  padding: 1.25rem; margin-bottom: 1rem; box-shadow: 0 10px 30px rgba(0,0,0,.18);
 }
 .grid .card { margin-bottom: 0; }
 .card .label { color: var(--muted); font-size: .85rem; }
@@ -90,7 +100,7 @@ input[type="text"], input[type="password"], textarea {
 }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
-  padding: 0 1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+  padding: 0 1rem; border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
   color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
 }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
@@ -192,3 +202,15 @@ fieldset.days label.check { display: inline-flex; align-items: center; gap: .35r
 /* Einzelne Auswahlpunkte und Haken (Radio/Checkbox mit Beschriftung): mindestens 44 px hoch zum Antippen */
 label.check { display: flex; align-items: center; gap: .6rem; min-height: 44px; margin: 0; cursor: pointer; }
 label.check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--accent); }
+
+/* Darstellung: Farbschema wählen */
+.presets { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-top: .75rem; }
+.preset {
+  display: flex; flex-direction: column; gap: .5rem; align-items: stretch; text-align: left; padding: .75rem;
+  border: 2px solid var(--border); border-radius: 14px; background: var(--surface2); color: var(--text);
+  font: inherit; cursor: pointer; min-height: 44px;
+}
+.preset[aria-pressed="true"] { border-color: var(--accent); }
+.preset .sw3 { display: flex; gap: 4px; }
+.preset .sw3 i { flex: 1; height: 24px; border-radius: 7px; display: block; border: 1px solid rgba(128,128,128,.25); }
+.preset small { color: var(--muted); }

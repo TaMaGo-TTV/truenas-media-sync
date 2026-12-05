@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}Media Sync{% endblock %} – Media Sync</title>
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="/static/icons/favicon-16.png" sizes="16x16" type="image/png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <script src="/static/theme.js"></script>
   <link rel="stylesheet" href="/static/app.css">
 </head>
@@ -15,7 +21,7 @@
 {% else %}
   <div class="shell">
     <nav class="nav" aria-label="Hauptmenü">
-      <div class="nav-brand">Media Sync</div>
+      <div class="nav-brand"><img src="/static/icons/icon-192.png" alt="" width="36" height="36">Media Sync</div>
       {% for item in nav %}
       <a class="nav-item{% if item.active %} active{% endif %}" href="{{ item.href }}"
          {% if item.active %}aria-current="page"{% endif %}>
@@ -61,5 +67,6 @@
     </div>
   </div>
 {% endif %}
+<script src="/static/pwa.js" defer></script>
 </body>
 </html>

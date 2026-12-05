@@ -1,0 +1,18 @@
+<h2 id="darstellung">Darstellung</h2>
+<div class="card">
+  <p class="muted">Farbschema wählen. Es wechselt sofort und wird in diesem Browser gemerkt. Jedes Gerät hat sein eigenes.</p>
+  <div class="presets">
+    {% for key, name, note, c1, c2, c3 in [
+      ("dark", "Mitternacht", "Standard, dunkelblau", "#0a0f1e", "#18243f", "#6b93ff"),
+      ("oled", "OLED", "echtes Schwarz, spart Akku", "#000000", "#15151c", "#7b9bff"),
+      ("wald", "Wald", "dunkelgrün", "#08130f", "#172d24", "#34d399"),
+      ("violett", "Violett", "Nachtviolett", "#120a1f", "#261a40", "#a78bfa"),
+      ("bernstein", "Bernstein", "warm, gut am Abend", "#14100a", "#2a2116", "#fbbf24"),
+      ("light", "Hell", "für den Tag", "#eef2fa", "#ffffff", "#2f5fe3")] %}
+    <button type="button" class="preset" data-theme-pick="{{ key }}" aria-pressed="false">
+      <span class="sw3"><i style="background: {{ c1 }}"></i><i style="background: {{ c2 }}"></i><i style="background: {{ c3 }}"></i></span>
+      <span><strong>{{ name }}</strong><br><small>{{ note }}</small></span>
+    </button>
+    {% endfor %}
+  </div>
+</div>

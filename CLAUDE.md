@@ -120,7 +120,7 @@ app/
                    #         sync.py (Sync-Engine), syncstore.py (Sync-Zustand/Protokoll), sync_routes.py
                    #         (Start/Abbruch/Fortschritt, Aktivität, Zeitplan), kv.py (Einstellungen)
   templates/       # Jinja-Templates (base.html, login.html, host/, client/)
-  static/          # app.css (Mobile-First, dunkel/hell), theme.js
+  static/          # app.css (Mobile-First, Farbschemas), theme.js (Schema wählen, merkt sich der Browser), pwa.js, icons/ (App-Icon)
 docs/vpn/          # VPN (Tailscale): Stack-Vorlagen für Host und Client, Zugriffsregeln, Anleitung
 docs/nginx/        # Direkte HTTPS-Verbindung über Nginx Proxy Manager (ohne VPN)
 docs/benachrichtigungen/ # ntfy und Telegram einrichten
@@ -306,6 +306,13 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   `notify_settings` (bei `ROLE=both` teilen sich Host und Client die Zugangsdaten; Ereignisse bleiben je Rolle).
   Ein Fehler im Versand stört nie Sync, Scan oder Antwort. Mit Attrappen für ntfy/Telegram geprüft, NICHT mit den
   echten Diensten
+- Neugestaltung Phase 1a (0.0.24): fertig. Entwurf: Demos in der Design-Leinwand (Sitzung vom 05.12.2026). Neues
+  App-Icon (zwei Server + Pfeil nach unten, weiß auf Indigo-Violett) als Favicon (SVG, PNG 16/32, ICO), Apple-Touch-Icon
+  und Manifest (`/manifest.webmanifest`, ohne Login, Icons 192/512) mit Mini-Service-Worker (`/sw.js`, speichert nichts) –
+  dadurch „Zum Startbildschirm hinzufügen“. Farbschemas Mitternacht (Standard), OLED, Wald, Violett, Bernstein, Hell:
+  Einstellungen → Darstellung (Host und Client), gemerkt je Browser (localStorage `theme`). Neues Aussehen (Karten,
+  Seitenleiste mit Logo). NOCH NICHT: Ringdiagramme, Tabs in den Einstellungen, scrollbare Aktivität (Phase 1b), danach
+  Bibliothek/Neu/Metadaten/Automatik (MyAnimeList zuerst, dann AniList; eigene Zielordner je Tag wie „Anime R“)
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
