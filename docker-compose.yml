@@ -1,4 +1,4 @@
-# Beispiel-Stack für Portainer.
+# Beispiel-Stack für Dockhand oder Portainer.
 # Auf dem Host-Server nur den Dienst "host" verwenden, auf dem Client-Server nur "client".
 # Pfade unter /mnt/... an deine TrueNAS-Pools anpassen.
 

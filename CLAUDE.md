@@ -12,13 +12,13 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 2. **Client wählt aus:** Der Client sieht eine Liste der freigegebenen Daten und filtert und wählt aus, was er haben will (Ordner, Dateitypen, Muster).
 3. **Sync statt Kopie:** Was schon vorhanden ist, wird nur noch auf Änderungen geprüft. Geladen wird nur, was neu ist oder sich geändert hat.
 4. **Einfache Bedienung:** Host und Client haben jeweils eine eigene Web-Oberfläche für ihre Einstellungen.
-5. **Läuft in Docker:** Beide Seiten laufen als Container auf TrueNAS und werden über Portainer verwaltet.
+5. **Läuft in Docker:** Beide Seiten laufen als Container auf TrueNAS und werden über Dockhand (vorher Portainer) verwaltet.
 6. **Sicher:** Der Host gibt nur lesend frei, jeder Client braucht einen eigenen Token, und außerhalb des eigenen Netzes läuft die Verbindung entweder über einen VPN-Tunnel (Tailscale/WireGuard) oder direkt über HTTPS (Nginx Proxy Manager) mit Token, der zusätzlich an den Standort des Clients gebunden werden kann.
 
 ### Vorgehen
 - Schrittweise aufbauen: erst eine Minimalversion (MVP), dann Feature für Feature erweitern.
 - Jedes Feature wird getestet, bevor das nächste dazukommt.
-- Entwicklung mit Claude Code über ein GitHub-Repo, Updates per „Pull & Redeploy“ in Portainer.
+- Entwicklung mit Claude Code über ein GitHub-Repo, Updates per „Pull & Redeploy“ in Dockhand.
 
 ---
 
@@ -26,7 +26,7 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 - **Backend:** Python 3.12 + FastAPI, Datenbank SQLite
 - **Frontend:** wird vom Backend ausgeliefert: Jinja-Templates + HTMX + Tailwind CSS (kein separater Build-Server). Live-Updates (Fortschritt) per Server-Sent Events.
 - **PWA:** Manifest + Service Worker → auf Handy/Tablet „zum Startbildschirm hinzufügen“
-- **Deployment:** ein Docker-Image, Rolle per Umgebungsvariable `ROLE=host` oder `ROLE=client`. GitHub Actions baut das Image und lädt es nach ghcr.io. Ausgerollt wird per Portainer-Stack (docker-compose).
+- **Deployment:** ein Docker-Image, Rolle per Umgebungsvariable `ROLE=host` oder `ROLE=client`. GitHub Actions baut das Image und lädt es nach ghcr.io. Ausgerollt wird per Stack (docker-compose) in Dockhand. Das Image ist privat; Dockhand braucht dafür unter Settings → Registries einen Eintrag für `ghcr.io` mit GitHub-Token (`read:packages`).
 - **Tests:** pytest. Jedes Feature bekommt Tests, bevor es als fertig gilt.
 
 ## 2. Basis-Features (MVP, Version 0.1)
@@ -91,7 +91,7 @@ Ein selbst gebautes Sync-Programm, mit dem mein TrueNAS-Server (Host) Daten für
 - Erst die Daten freigeben, ohne Schreibzugriff auf Host-Daten (Mounts `:ro`)
 - Erklärungen und Commit-Messages auf Deutsch
 - Jede Anleitung für mich mit allen Befehlen und Klicks einzeln ausschreiben (ich habe kaum Linux-Erfahrung)
-- Nach jedem Feature: kurze Anleitung, wie ich es in Portainer teste
+- Nach jedem Feature: kurze Anleitung, wie ich es in Dockhand teste
 
 ## 6. Projektstruktur
 ```
@@ -121,7 +121,7 @@ docs/vpn/          # VPN (Tailscale): Stack-Vorlagen für Host und Client, Zugri
 docs/nginx/        # Direkte HTTPS-Verbindung über Nginx Proxy Manager (ohne VPN)
 tests/             # pytest-Tests
 Dockerfile
-docker-compose.yml # Beispiel-Stack für Portainer
+docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
 .github/workflows/ci.yml  # Tests + Image nach ghcr.io
 ```
 
@@ -205,7 +205,7 @@ docker-compose.yml # Beispiel-Stack für Portainer
   auf (wie Tailscale es tut). Fehlermeldungen unterscheiden „Proxy nicht erreichbar“ und „Proxy erreicht den Host
   nicht“ (mit Hinweis, wenn in der Adresse der Port fehlt; Tailscale meldet jeden Fehlschlag als „General SOCKS
   server failure“). Vorlagen in `docs/vpn/`: Tailscale-Container im Userspace-Modus, kein /dev/net/tun und keine Rechte
-  nötig (am Jail ändert sich nichts). Host: Tailscale reicht Port 8088 aus dem VPN an die App weiter
+  nötig (am Server ändert sich nichts). Host: Tailscale reicht Port 8088 aus dem VPN an die App weiter
   (`TS_SERVE_CONFIG`, TCP-Weiterleitung). Client: `TS_SOCKS5_SERVER`. Zugriffsregeln: Tag `mediasync-client`
   darf nur `mediasync-host:8088`. Mit Tests geprüft: der Proxy-Weg (echter SOCKS5-Testserver), die Vorlagen
   (gültig, Ports passen). NICHT geprüft: Tailscale selbst (Container-Variablen, TCP-Weiterleitung, Namen im VPN)

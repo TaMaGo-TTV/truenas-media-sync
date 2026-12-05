@@ -23,7 +23,7 @@ class SettingsError(ValueError):
 # --- Eingaben prüfen ---------------------------------------------------------------
 
 def normalize_url(raw: str) -> str:
-    """Macht aus der Eingabe eine saubere Basisadresse, z. B. http://192.168.178.69:8088."""
+    """Macht aus der Eingabe eine saubere Basisadresse, z. B. http://192.168.178.41:8088."""
     raw = (raw or "").strip()
     if not raw:
         raise SettingsError("Bitte die Adresse des Hosts eingeben.")
@@ -33,7 +33,7 @@ def normalize_url(raw: str) -> str:
         parts = urlsplit(raw)
         parts.port  # prüft die Portnummer
     except ValueError:
-        raise SettingsError("Die Adresse ist ungültig. Beispiel: http://192.168.178.69:8088") from None
+        raise SettingsError("Die Adresse ist ungültig. Beispiel: http://192.168.178.41:8088") from None
     if parts.scheme not in ("http", "https"):
         raise SettingsError("Die Adresse muss mit http:// oder https:// beginnen.")
     if not parts.hostname:

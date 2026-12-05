@@ -1,8 +1,8 @@
-# Host-Stack MIT Tailscale (VPN). Ersetzt den bisherigen Stack "media-sync-host" in Portainer.
+# Host-Stack MIT Tailscale (VPN). Ersetzt den bisherigen Stack "media-sync-host" in Dockhand/Portainer.
 # Platzhalter in GROSSBUCHSTABEN bzw. mit "HIER" ersetzen. Deine bisherigen Werte (Passwort, HASH_FILES, Pfade) behalten.
 #
 # Wie es funktioniert: Der Tailscale-Container läuft im "Userspace"-Modus. Dafür braucht er weder
-# /dev/net/tun noch Sonderrechte, am Jail ändert sich nichts. Er nimmt Verbindungen aus dem VPN auf
+# /dev/net/tun noch Sonderrechte, am Server ändert sich nichts. Er nimmt Verbindungen aus dem VPN auf
 # Port 8088 an und reicht sie an die App (Port 8000 im Container) weiter.
 
 services:

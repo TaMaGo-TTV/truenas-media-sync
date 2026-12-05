@@ -32,7 +32,7 @@ zeigt bei Abweisung den Hinweis „Standort-Bindung“ im Verbindungstest und im
 ## Einstellungen im Nginx Proxy Manager
 Proxy Host anlegen:
 - Domain Names: `sync.deinedomain.de`
-- Scheme `http`, Forward Hostname/IP `192.168.178.69`, Forward Port `8088`
+- Scheme `http`, Forward Hostname/IP `192.168.178.41` (die Adresse des TrueNAS-Servers, auf dem der Container „media-sync-host“ läuft), Forward Port `8088`
 - **Block Common Exploits: aus** (er kann bei Dateinamen mit ungewöhnlichen Zeichen fälschlich blockieren; die App
   prüft Eingaben selbst)
 - Websockets Support: aus, Cache Assets: aus
