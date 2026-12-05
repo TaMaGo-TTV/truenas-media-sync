@@ -218,7 +218,10 @@ def test_seiten_brauchen_login(make_client):
 def test_host_rolle_hat_keine_client_einstellungen(make_client):
     h = make_client("host")
     h.post("/login", data={"password": PASSWORD})
-    assert h.get("/settings").status_code == 404
+    page = h.get("/settings")  # der Host hat eigene Einstellungen (Bandbreite), aber nicht die des Clients
+    assert page.status_code == 200 and "Verbindung zum Host" not in page.text
+    assert h.post("/settings/connection", data={"url": "x", "token": "y"}).status_code in (404, 405)
+    assert h.get("/settings/sync").status_code in (404, 405)
 
 
 def test_dashboard_ohne_host(web):

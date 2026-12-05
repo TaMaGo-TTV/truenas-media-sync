@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Einstellungen{% endblock %}
+{% block content %}
+<h1>Einstellungen</h1>
+
+<h2>Bandbreite</h2>
+<div class="card">
+  <div class="label">Jetzt gültig</div>
+  <div class="value">
+    {% if active.limit_bps %}<span class="dot dot-wait"></span> höchstens {{ bw.to_mbs(active.limit_bps) }} MB/s
+    {% else %}<span class="dot dot-ok"></span> unbegrenzt{% endif %}
+  </div>
+  <div class="muted">
+    {% if active.source == "Standard" %}Standardlimit{% else %}Zeitfenster {{ active.source }}{% endif %}
+    {% if active.limit_bps %}· etwa {{ bw.to_mbit(active.limit_bps) }} Mbit/s{% endif %}
+  </div>
+  <div class="muted">Gerade gesendet (alle Clients zusammen): {{ speed|filesize }}/s</div>
+  <p class="muted">Das Limit gilt für alle Clients zusammen, denn die Leitung ist nur eine. Es wirkt sofort, auch auf
+    laufende Downloads. Der Geschwindigkeitstest ist davon ausgenommen. Die Uhrzeit richtet sich nach der Zeitzone
+    des Containers (Variable <span class="path">TZ</span>).</p>
+</div>
+
+{% if error %}<div class="notice notice-error" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" action="/settings/bandwidth" class="card">
+  <label for="limit">Standardlimit in MB/s</label>
+  <input id="limit" name="limit" type="text" inputmode="decimal" autocomplete="off" value="{{ default_text }}"
+         placeholder="leer = unbegrenzt">
+  <p class="muted">Gilt, wenn kein Zeitfenster passt. Zum Vergleich: 50 Mbit/s Upload sind etwa 6 MB/s.
+    Lässt du etwas Luft (z. B. 4 MB/s), bleibt die Leitung für dich selbst benutzbar.</p>
+  <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
+</form>
+
+<h3>Zeitfenster</h3>
+{% if windows %}
+<div class="card">
+  <ul class="plain">
+    {% for w in windows %}
+    <li>
+      <span><strong>{{ w.label }}</strong>:
+        {% if w.limit_bps %}höchstens {{ bw.to_mbs(w.limit_bps) }} MB/s{% else %}unbegrenzt{% endif %}</span>
+      <form method="post" action="/settings/bandwidth/windows/{{ w.id }}/delete" style="display:inline">
+        <button class="btn" type="submit">Entfernen</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">Passen mehrere Fenster zur selben Zeit, gilt das oberste.</p>
+</div>
+{% else %}
+<div class="card"><p class="muted">Noch kein Zeitfenster. Es gilt immer das Standardlimit.</p></div>
+{% endif %}
+
+<form method="post" action="/settings/bandwidth/windows" class="card">
+  <div class="label">Neues Zeitfenster</div>
+  <fieldset class="days">
+    <legend class="muted">Wochentage</legend>
+    {% for name in day_names %}
+    <label class="check"><input type="checkbox" name="days" value="{{ loop.index0 }}" {% if loop.index0 in form.days %}checked{% endif %}> {{ name }}</label>
+    {% endfor %}
+  </fieldset>
+  <label for="start">Von (Uhrzeit)</label>
+  <input id="start" name="start" type="text" inputmode="numeric" autocomplete="off" value="{{ form.start }}" placeholder="22:00">
+  <label for="end">Bis (Uhrzeit)</label>
+  <input id="end" name="end" type="text" inputmode="numeric" autocomplete="off" value="{{ form.end }}" placeholder="06:00">
+  <label for="wlimit">Limit in MB/s</label>
+  <input id="wlimit" name="limit" type="text" inputmode="decimal" autocomplete="off" value="{{ form.limit }}" placeholder="leer = unbegrenzt">
+  <p class="muted">„Bis“ darf vor „Von“ liegen (z. B. 22:00 bis 06:00 gilt über Mitternacht).
+    Das Fenster gilt ab dem Tag, an dem es beginnt.</p>
+  <button class="btn btn-primary btn-wide" type="submit">Zeitfenster hinzufügen</button>
+</form>
+{% endblock %}

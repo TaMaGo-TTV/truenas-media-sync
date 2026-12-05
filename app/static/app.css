@@ -185,3 +185,6 @@ ul.help li { margin-bottom: .4rem; }
 
 ul.plain { list-style: none; padding: 0; margin: .5rem 0; }
 ul.plain li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .35rem 0; }
+fieldset.days { border: 0; padding: 0; margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
+fieldset.days legend { padding: 0; margin-bottom: .25rem; }
+fieldset.days label.check { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; margin: 0; font-weight: 400; }
