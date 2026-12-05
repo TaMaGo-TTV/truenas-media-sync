@@ -1,18 +1,20 @@
 """API für Clients. Anmeldung mit dem Token im Header „Authorization: Bearer <Token>“."""
 
+import json
 import os
 import sqlite3
 import stat
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app import netutil
 from app.db import connect, get_db
 from app.host import accesslog
 from app.host import clients as clients_mod
+from app.host import metadata as meta_mod
 from app.host import shares as shares_mod
 from app.host.bandwidth import ThrottledFileResponse, local_now
 from app.host.clients import Client
@@ -218,6 +220,66 @@ def new_files(
             for r in rows[:limit]
         ],
     }
+
+
+@router.get("/meta")
+def meta(
+    share: int,
+    client: Client = Depends(current_client),
+    db: sqlite3.Connection = Depends(get_db),
+) -> dict:
+    """Angaben zu den Titeln (oberste Ordner) einer Freigabe: Name, Jahr, Beschreibung, Genres, Altersfreigabe, 18+, Ecchi.
+    Nur gefundene Titel; wer keine Angaben hat, fehlt einfach."""
+    chosen = _allowed_share(db, client, share)
+    rows = db.execute(
+        "SELECT folder, kind, title, original_title, year, overview, genres, rating, adult, ecchi, source, source_id, "
+        "(poster IS NOT NULL) AS has_poster FROM media_titles WHERE share_id = ? AND status = 'ok' ORDER BY folder COLLATE NOCASE",
+        (chosen.id,),
+    ).fetchall()
+
+    def genres(text):
+        try:
+            value = json.loads(text or "[]")
+            return value if isinstance(value, list) else []
+        except ValueError:
+            return []
+
+    return {
+        "share": {"id": chosen.id, "name": chosen.name},
+        "titles": [
+            {"folder": r["folder"], "kind": r["kind"], "title": r["title"], "original_title": r["original_title"],
+             "year": r["year"], "overview": r["overview"], "genres": genres(r["genres"]), "rating": r["rating"],
+             "adult": bool(r["adult"]), "ecchi": bool(r["ecchi"]), "source": r["source"], "source_id": r["source_id"],
+             "poster": bool(r["has_poster"])}
+            for r in rows
+        ],
+    }
+
+
+@router.get("/poster")
+def poster(
+    request: Request,
+    share: int,
+    title: str,
+    client: Client = Depends(current_client),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    chosen = _allowed_share(db, client, share)
+    row = db.execute(
+        "SELECT poster FROM media_titles WHERE share_id = ? AND folder = ? AND status = 'ok' AND poster IS NOT NULL",
+        (chosen.id, title),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Kein Poster.")
+    path = request.app.state.settings.config_dir / meta_mod.POSTER_DIR / row["poster"]
+    try:
+        data = path.read_bytes()
+    except OSError:
+        raise HTTPException(404, "Kein Poster.") from None
+    kind = meta_mod.image_type(data)
+    if kind is None:
+        raise HTTPException(404, "Kein Poster.")
+    return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.api_route("/file", methods=["GET", "HEAD"])

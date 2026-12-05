@@ -19,6 +19,7 @@ from app.client.sync import SyncEngine
 from app.host.adaptive import Monitor
 from app.host.bandwidth import Policy, Throttle
 from app.host.indexer import Indexer
+from app.host.metadata import MetadataWorker
 
 SESSION_MAX_AGE = 7 * 24 * 3600  # Anmeldung bleibt 7 Tage
 
@@ -60,6 +61,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         monitor = getattr(app.state, "monitor", None)
         if monitor is not None:
             monitor.start()
+        meta_worker = getattr(app.state, "metadata", None)
+        if meta_worker is not None:
+            meta_worker.start()
         indexer = getattr(app.state, "indexer", None)
         if indexer is not None:
             indexer.mark_interrupted()  # Lauf, der beim letzten Beenden noch aktiv war
@@ -68,6 +72,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         if monitor is not None:
             monitor.stop()
+        if meta_worker is not None:
+            meta_worker.stop()
         if indexer is not None:
             indexer.stop()
         if engine is not None:
@@ -92,6 +98,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.policy = Policy(settings.config_dir)
         app.state.throttle = Throttle(app.state.policy)
         app.state.monitor = Monitor(settings.config_dir, app.state.throttle)
+        app.state.meta_transport = None  # nur Tests tauschen das aus
+        app.state.metadata = MetadataWorker(settings.config_dir, get_transport=lambda: app.state.meta_transport)
         app.state.throttle.adaptive = app.state.monitor
         app.state.indexer = Indexer(
             settings.config_dir,
