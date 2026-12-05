@@ -1,0 +1,27 @@
+# Testbetrieb auf EINEM Server: Host und Client in einem Container (ROLE=both).
+# Eigener Container, eigene Einstellungen, eigener Port: der echte Host (media-sync-host) bleibt unberührt.
+# Anleitung: docs/test/README.md
+#
+# VOR dem Start anpassen:
+#   1. ADMIN_PASSWORD
+#   2. Der Quellordner (Zeile mit :/data/Test:ro): ein KLEINER Ordner von dir, z. B. eine Serie mit ein paar GB
+#   3. Die beiden Pfade unter /mnt/DockerApps/... müssen existieren (siehe Anleitung, Schritt 1)
+
+services:
+  media-sync-test:
+    image: ghcr.io/tamago-ttv/truenas-media-sync:latest
+    container_name: media-sync-test
+    restart: unless-stopped
+    environment:
+      ROLE: both
+      TZ: Europe/Berlin
+      ADMIN_PASSWORD: bitte-aendern
+      HASH_FILES: "1"
+      WATCH_CHANGES: "0"
+      SCAN_INTERVAL_HOURS: "0"
+    ports:
+      - "8099:8000"
+    volumes:
+      - /mnt/DockerApps/docker/data/media-sync-test/config:/config
+      - "/mnt/UpscaledAnime14TB/Animes/HIER-EINEN-KLEINEN-ORDNER:/data/Test:ro"
+      - /mnt/DockerApps/docker/data/media-sync-test/ziel:/target

@@ -120,6 +120,9 @@ def render(
         {
             "role": role,
             "role_label": ROLE_LABEL[role],
+            "combined": request.app.state.settings.combined,
+            "other_role": "client" if role == "host" else "host",
+            "other_label": ROLE_LABEL["client" if role == "host" else "host"],
             "nav": nav,
             "version": __version__,
             **context,

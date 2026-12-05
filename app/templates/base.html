@@ -42,6 +42,11 @@
       <header class="topbar">
         <span class="role">{{ role_label }}</span>
         <span class="spacer"></span>
+        {% if combined %}
+        <form method="post" action="/switch/{{ other_role }}">
+          <button class="btn btn-ghost" type="submit">Zu {{ other_label }}</button>
+        </form>
+        {% endif %}
         <button type="button" id="theme-toggle" class="btn btn-ghost" aria-label="Hell/Dunkel umschalten">Hell/Dunkel</button>
         <form method="post" action="/logout">
           <button class="btn btn-ghost" type="submit">Abmelden</button>

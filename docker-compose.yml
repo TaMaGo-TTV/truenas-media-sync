@@ -39,3 +39,20 @@ services:
     volumes:
       - /mnt/tank/apps/media-sync-client/config:/config
       - /mnt/tank/sync-ziel:/data
+
+  # Testbetrieb auf einem einzigen Server: Host UND Client in einem Container (Knopf „Zu Client“/„Zu Host“ oben).
+  # Ausführlich mit Anleitung: docs/test/README.md. Nur diesen Dienst verwenden, nicht zusätzlich host/client.
+  # both:
+  #   image: ghcr.io/tamago-ttv/truenas-media-sync:latest
+  #   container_name: media-sync-test
+  #   restart: unless-stopped
+  #   environment:
+  #     ROLE: both
+  #     TZ: Europe/Berlin
+  #     ADMIN_PASSWORD: bitte-aendern
+  #   ports:
+  #     - "8099:8000"
+  #   volumes:
+  #     - /mnt/tank/apps/media-sync-test/config:/config
+  #     - /mnt/tank/media/EinKleinerOrdner:/data/Test:ro   # Quelle des Hosts, nur lesend
+  #     - /mnt/tank/apps/media-sync-test/ziel:/target       # Ziel des Clients
