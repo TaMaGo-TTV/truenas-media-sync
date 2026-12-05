@@ -72,7 +72,7 @@ def test_menue_hat_aktivitaet(web):
 def test_knopf_je_nach_zustand(web):
     assert "Host einrichten" in web.get("/").text
     web.post("/settings/connection", data={"url": "host:8088", "token": TOKEN})
-    assert "Ordner auswählen" in web.get("/").text
+    assert "Titel auswählen" in web.get("/").text
     web.post("/browse/toggle", data={"share_id": 1, "share_name": "Animes", "path": "Serien", "back": "/browse"})
     page = web.get("/").text
     assert "Jetzt synchronisieren" in page and "Noch nie synchronisiert" in page

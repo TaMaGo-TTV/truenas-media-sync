@@ -174,3 +174,35 @@ def test_ring_zeichnet_bogen_nur_ueber_null():
     assert "stroke-dasharray" not in str(macro.ring(0, "0 %", "fertig", "leer"))
     voll = str(macro.ring(50, "50 %", "fertig", "halb"))
     assert f'stroke-dasharray="{charts.ring_dash(50)} 251.4"' in voll and "50 %" in voll
+
+
+def test_umschalter_kehrt_zum_zuletzt_gewaehlten_dunklen_schema_zurueck(tmp_path):
+    """Echter Browser-Ablauf: OLED wählen, mit Hell/Dunkel hin und her schalten -> wieder OLED (nicht Mitternacht)."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node nicht vorhanden")
+    script = tmp_path / "t.js"
+    script.write_text(
+        """
+const fs = require('fs');
+const store = {}; let attr = {}; const handlers = {}; const picks = [];
+global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+const toggle = { addEventListener: (e, f) => { handlers.toggle = f; } };
+global.document = {
+  documentElement: { setAttribute: (k, v) => { attr[k] = v; }, getAttribute: k => attr[k] },
+  querySelector: () => null, querySelectorAll: () => [], getElementById: id => id === 'theme-toggle' ? toggle : null,
+  addEventListener: (e, f) => { if (e === 'DOMContentLoaded') handlers.ready = f; }
+};
+eval(fs.readFileSync(process.argv[2], 'utf8'));
+handlers.ready();
+const out = [];
+store.theme = 'oled'; attr['data-theme'] = 'oled';  // wie nach dem Update: nur „theme“ gespeichert
+handlers.toggle(); out.push(attr['data-theme']);   // -> light
+handlers.toggle(); out.push(attr['data-theme']);   // -> oled
+console.log(out.join(','));
+"""
+    )
+    result = subprocess.run([node, str(script), str(STATIC / "theme.js")], capture_output=True, text=True, timeout=20)
+    assert result.stdout.strip() == "light,oled", result.stderr

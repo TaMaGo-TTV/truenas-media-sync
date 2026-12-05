@@ -17,8 +17,19 @@
       buttons[i].setAttribute("aria-pressed", buttons[i].getAttribute("data-theme-pick") === theme ? "true" : "false");
     }
   }
+  // Das zuletzt gewählte dunkle Schema (alles außer „Hell“) merken wir extra: Der Knopf „Hell/Dunkel“ kehrt dorthin zurück.
   function save(theme) {
-    try { localStorage.setItem("theme", theme); } catch (e) {}
+    try {
+      localStorage.setItem("theme", theme);
+      if (theme !== "light") localStorage.setItem("theme-dark", theme);
+    } catch (e) {}
+  }
+  function lastDark() {
+    try {
+      var t = localStorage.getItem("theme-dark");
+      if (THEMES.indexOf(t) >= 0 && t !== "light") return t;
+    } catch (e) {}
+    return "dark";
   }
   document.documentElement.setAttribute("data-theme", read());
   document.addEventListener("DOMContentLoaded", function () {
@@ -26,7 +37,9 @@
     var toggle = document.getElementById("theme-toggle");
     if (toggle) {
       toggle.addEventListener("click", function () {
-        var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+        var cur = document.documentElement.getAttribute("data-theme");
+        if (cur !== "light") { try { localStorage.setItem("theme-dark", cur); } catch (e) {} }
+        var next = cur === "light" ? lastDark() : "light";
         apply(next); save(next);
       });
     }

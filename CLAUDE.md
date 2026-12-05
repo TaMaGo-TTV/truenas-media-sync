@@ -318,6 +318,12 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   untereinander; Sprungmarken wie `#geloescht` öffnen den richtigen Tab; letzter Tab wird je Sitzung gemerkt). Host-Aktivität:
   Scans stehen über den Zugriffen, die Zugriffe liegen in einer Box mit eigener Bildlaufleiste. NOCH NICHT: Danach
   Bibliothek/Neu/Metadaten/Automatik (MyAnimeList zuerst, dann AniList; eigene Zielordner je Tag wie „Anime R“)
+- Neugestaltung Phase 2 (0.0.27): fertig. Client „Bibliothek“ (`/library`, `library_routes.py`) ersetzt die Menüpunkte
+  „Durchsuchen“ und „Regeln“: jeder oberste Ordner einer Freigabe ist ein Titel (Kachel mit Platzhalter-Poster in stabiler
+  Farbe je Name, Dateizahl, Größe), Suche, Filter „Nur ausgewählte“ und je Freigabe, Knopf „Synchronisieren“ je Titel (nutzt
+  dieselbe Auswahl wie bisher, `selections`). Tippen aufs Bild öffnet „Ordner und Dateien“ (`/browse`, Dateien jetzt offen
+  sichtbar). Regeln (`/rules`) bleiben als Seite erreichbar (Link in der Bibliothek), nur nicht mehr im Menü. Noch keine
+  Poster/Tags (Phase 4). Dieselbe Auswahl und derselbe Sync wie vorher: nichts am Sync geändert
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

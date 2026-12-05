@@ -18,8 +18,8 @@ router = APIRouter(tags=["client"], dependencies=[Depends(require_login)], inclu
 
 
 def safe_back(target: str) -> str:
-    """Nur Adressen innerhalb von „Durchsuchen“ zulassen (kein Weiterleiten auf fremde Seiten)."""
-    if target.startswith("/browse") and "//" not in target and "\\" not in target and "\n" not in target:
+    """Nur Adressen innerhalb von „Bibliothek“/„Durchsuchen“ zulassen (kein Weiterleiten auf fremde Seiten)."""
+    if (target.startswith("/browse") or target.startswith("/library")) and "//" not in target and "\\" not in target and "\n" not in target:
         return target
     return "/browse"
 
@@ -57,7 +57,7 @@ def browse(request: Request, share: int | None = None, path: str = "", db: sqlit
                 data = host.tree(share, rel)
                 share_name = data["share"]["name"]
                 parts = rel.split("/") if rel else []
-                context["crumbs"] = [{"name": "Freigaben", "url": "/browse"}, {"name": share_name, "url": browse_url(share)}] + [
+                context["crumbs"] = [{"name": "Bibliothek", "url": "/library"}, {"name": "Freigaben", "url": "/browse"}, {"name": share_name, "url": browse_url(share)}] + [
                     {"name": p, "url": browse_url(share, "/".join(parts[: i + 1]))} for i, p in enumerate(parts)
                 ]
                 context["share_id"], context["share_name"], context["rel"] = share, share_name, rel

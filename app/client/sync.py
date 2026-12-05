@@ -688,7 +688,7 @@ class SyncEngine:
             return "Es ist noch kein Host eingetragen (Einstellungen)."
         selections = sel_mod.list_selections(conn)
         if not selections:
-            return "Es ist noch kein Ordner ausgewählt (Durchsuchen)."
+            return "Es ist noch kein Ordner ausgewählt (Bibliothek)."
         try:
             target_root = resolve_target(self.data_dir, get_subdir(conn))
         except SyncError as exc:
@@ -897,7 +897,7 @@ class SyncEngine:
             if connection is None:
                 return {"error": "Es ist noch kein Host eingetragen (Einstellungen)."}
             if not selections:
-                return {"error": "Es ist noch kein Ordner ausgewählt (Durchsuchen)."}
+                return {"error": "Es ist noch kein Ordner ausgewählt (Bibliothek)."}
             try:
                 target_root = resolve_target(self.data_dir, get_subdir(conn))
             except SyncError as exc:

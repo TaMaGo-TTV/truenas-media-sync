@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Bibliothek{% endblock %}
+{% block content %}
+<h1>Bibliothek</h1>
+
+{% if no_host %}
+<div class="card">
+  <p>Es ist noch kein Host eingetragen.</p>
+  <a class="btn btn-primary btn-wide" href="/settings">Host einrichten</a>
+</div>
+{% elif error %}
+<div class="notice notice-error" role="alert">{{ error }}</div>
+<div class="actions"><a class="btn" href="{{ here }}">Noch einmal versuchen</a><a class="btn" href="/settings">Einstellungen</a></div>
+{% else %}
+<p class="muted">Alles, was der Host freigibt. Tippe bei einem Titel auf „Synchronisieren“, oder auf das Bild, um die Dateien zu sehen.</p>
+
+<form method="get" action="/library" class="libbar" role="search">
+  <input type="text" name="q" value="{{ q }}" placeholder="Titel suchen" aria-label="Titel suchen" class="libsearch">
+  {% if share is not none %}<input type="hidden" name="share" value="{{ share }}">{% endif %}
+  {% if show != "alle" %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+  <button class="btn" type="submit">Suchen</button>
+</form>
+<nav class="chips" aria-label="Filter">
+  <a class="chip{% if show == 'alle' and share is none %} active{% endif %}" href="{{ library_url(q) }}">Alle</a>
+  <a class="chip{% if show == 'gewaehlt' %} active{% endif %}" href="{{ library_url(q, share, 'gewaehlt') }}">Nur ausgewählte ({{ chosen }})</a>
+  {% if shares|length > 1 %}{% for s in shares %}
+  <a class="chip{% if share == s.id %} active{% endif %}" href="{{ library_url(q, s.id, show) }}">{{ s.name }}</a>
+  {% endfor %}{% endif %}
+</nav>
+
+{% if titles %}
+<div class="pk">
+  {% for t in titles %}
+  <div class="pc">
+    <a href="{{ t.url }}" class="pst {{ t.poster }}" aria-label="Dateien von {{ t.name }} ansehen"><span>{{ t.name }}</span></a>
+    <div class="nm" title="{{ t.name }}">{{ t.name }}</div>
+    <div class="mt">{{ t.files|dateien }} · {{ t.bytes|filesize }}{% if shares|length > 1 %} · {{ t.share_name }}{% endif %}</div>
+    <form method="post" action="/browse/toggle">
+      <input type="hidden" name="share_id" value="{{ t.share_id }}">
+      <input type="hidden" name="share_name" value="{{ t.share_name }}">
+      <input type="hidden" name="path" value="{{ t.path }}">
+      <input type="hidden" name="back" value="{{ here }}">
+      {% if t.state == "selected" %}<button class="sy on" type="submit">✓ Ausgewählt</button>
+      {% elif t.state == "inherited" %}<button class="sy on" type="submit" title="Die ganze Freigabe ist gewählt">✓ Über Freigabe</button>
+      {% elif t.state == "partial" %}<button class="sy part" type="submit">Teilweise gewählt</button>
+      {% else %}<button class="sy" type="submit">Synchronisieren</button>{% endif %}
+    </form>
+  </div>
+  {% endfor %}
+</div>
+{% elif total %}
+<div class="card"><p class="muted">Nichts gefunden. <a href="{{ library_url() }}">Filter zurücksetzen</a></p></div>
+{% else %}
+<div class="card"><p class="muted">Der Host hat noch nichts freigegeben oder gescannt.</p></div>
+{% endif %}
+
+<p class="muted">Ordner in einer Freigabe sind die Titel. Zum Auswählen einzelner Staffeln oder Ordner tippe auf das Bild.
+  <a href="/browse">Alle Freigaben als Ordnerliste</a> · <a href="/rules">Filter (Dateitypen, Größe, Muster)</a></p>
+
+<div class="cta-bar">
+  <form method="post" action="/sync/start"><button class="btn btn-primary btn-wide" type="submit">{{ chosen }} Auswahl{{ "en" if chosen != 1 }} · Jetzt synchronisieren</button></form>
+</div>
+{% endif %}
+{% endblock %}
