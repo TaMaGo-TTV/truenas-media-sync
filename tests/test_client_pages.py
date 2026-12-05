@@ -502,3 +502,59 @@ def test_bibliothek_seite_escaped_titel(make_client):
     c.post("/settings/connection", data={"url": "host:8088", "token": TOKEN})
     page = c.get("/library").text
     assert "<b>fett" not in page and "&lt;b&gt;fett" in page
+
+
+# --- Einzelne Dateien auswählen -----------------------------------------------------------
+
+def test_dateien_haben_ein_kaestchen(web):
+    page = web.get("/browse", params={"share": 1, "path": "Serien/Serie/Season 1"}).text
+    assert "Dateien in diesem Ordner (3)" in page
+    assert page.count('name="path" value="Serien/Serie/Season 1/e01.mkv"') == 1
+    assert "einzelne Datei" in page
+
+
+def test_einzelne_datei_anhaken_und_abhaken(web):
+    folder = "Serien/Serie/Season 1"
+    back = f"/browse?share=1&path={folder}"
+    r = toggle(web, f"{folder}/e01.mkv", back=back)
+    assert r.status_code == 303
+    page = web.get("/browse", params={"share": 1, "path": folder}).text
+    assert "cbox-selected" in page and "ausgewählt" in page
+    assert page.count("cbox-selected") == 1  # nur diese eine Datei
+    assert [s.path for s in sel_mod.list_selections(db_of(web))] == [f"{folder}/e01.mkv"]
+    # im übergeordneten Ordner steht jetzt „enthält Auswahl“
+    assert "enthält Auswahl" in web.get("/browse", params={"share": 1, "path": "Serien/Serie"}).text
+    toggle(web, f"{folder}/e01.mkv", back=back)
+    assert sel_mod.list_selections(db_of(web)) == []
+
+
+def test_datei_unter_gewaehltem_ordner_ist_geerbt(web):
+    toggle(web, "Serien/Serie/Season 1")
+    page = web.get("/browse", params={"share": 1, "path": "Serien/Serie/Season 1"}).text
+    assert page.count("cbox-inherited") == 3 and page.count("cbox-selected") == 1  # drei Dateien erben, der Ordner ist gewählt
+    assert "über übergeordneten Ordner" in page
+    r = toggle(web, "Serien/Serie/Season 1/e02.mkv", back="/browse")
+    assert "gehört schon zu einem gewählten übergeordneten Ordner" in web.get("/browse").text
+    assert [s.path for s in sel_mod.list_selections(db_of(web))] == ["Serien/Serie/Season 1"]
+
+
+def test_ordner_waehlen_ersetzt_einzelne_dateien(web):
+    folder = "Serien/Serie/Season 1"
+    toggle(web, f"{folder}/e01.mkv")
+    toggle(web, f"{folder}/e02.mkv")
+    toggle(web, folder)
+    assert [s.path for s in sel_mod.list_selections(db_of(web))] == [folder]
+
+
+def test_dateiname_wird_escaped(make_client):
+    c = make_client("client")
+    c.post("/login", data={"password": PASSWORD})
+    c.app.state.http_transport = fake_host({1: ("Animes", make_files([("Ordner/<i>x.mkv", 5)]))})
+    c.post("/settings/connection", data={"url": "host:8088", "token": TOKEN})
+    page = c.get("/browse", params={"share": 1, "path": "Ordner"}).text
+    assert "<i>x" not in page and "&lt;i&gt;x" in page
+
+
+def test_einzelne_datei_zeigt_titel_in_der_bibliothek_als_teilweise(web):
+    toggle(web, "Serien/Serie/Season 1/e01.mkv")
+    assert "Teilweise gewählt" in web.get("/library").text

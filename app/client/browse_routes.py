@@ -71,7 +71,11 @@ def browse(request: Request, share: int | None = None, path: str = "", db: sqlit
                     }
                     for d in data.get("dirs", [])
                 ]
-                context["files"] = data.get("files", [])
+                context["files"] = [
+                    {**f, "share_id": share, "path": f"{rel}/{f['name']}" if rel else f["name"],
+                     "state": sel_mod.state_for(selections, share, f"{rel}/{f['name']}" if rel else f["name"])}
+                    for f in data.get("files", [])
+                ]
                 context["files_total"] = data.get("files_total", len(context["files"]))
                 context["empty_hint"] = "In diesem Ordner gibt es keine weiteren Unterordner."
     except (HostError, ShareError) as exc:

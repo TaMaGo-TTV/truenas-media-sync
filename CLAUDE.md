@@ -337,6 +337,9 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   die Liste bei jedem Klick neu vom Host und vertraut keinen Pfaden aus dem Formular. Ein Host ohne `/api/new` gilt als „zu alt“.
   Mit echtem Host und echtem Client geprüft (Ausgangslage, neue Folge, Staffel abonnieren, Sync lädt nur diese Staffel).
   Noch ohne Zähler am Menüpunkt
+- Einzelne Dateien wählen (0.0.29): fertig. In „Ordner und Dateien“ hat jede Datei ein Kästchen (Auswahl der Datei, zum
+  Beispiel nur eine Folge). Gleiche Regeln wie bei Ordnern: unter einem gewählten Ordner „geerbt“, ein gewählter Ordner
+  ersetzt Dateiauswahlen darunter, der Titel in der Bibliothek zeigt „Teilweise gewählt“
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

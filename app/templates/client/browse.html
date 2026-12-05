@@ -67,13 +67,20 @@
 </div>
 
 {% if files %}
-<details class="card" open>
-  <summary>Dateien in diesem Ordner ({{ files_total|number }})</summary>
-  <ul class="files">
-    {% for f in files %}<li><span>{{ f.name }}</span><small class="muted">{{ f.size|filesize }}</small></li>{% endfor %}
-  </ul>
-  {% if files_total > files|length %}<p class="muted">… und {{ (files_total - files|length)|number }} weitere</p>{% endif %}
-</details>
+<h2>Dateien in diesem Ordner ({{ files_total|number }})</h2>
+<p class="muted">Tippe aufs Kästchen, um nur eine einzelne Datei (zum Beispiel eine Folge) zu synchronisieren.</p>
+<div class="card list">
+  {% for f in files %}
+  <div class="row tree">
+    {{ checkbox(f, f.name) }}
+    <div class="tree-link"><span>{{ f.name }}</span>
+      <small class="muted">{{ f.size|filesize }}
+        {% if f.state == "selected" %}· <b class="state-ok">ausgewählt</b>
+        {% elif f.state == "inherited" %}· <b class="state-ok">über übergeordneten Ordner</b>{% endif %}</small></div>
+  </div>
+  {% endfor %}
+</div>
+{% if files_total > files|length %}<p class="muted">… und {{ (files_total - files|length)|number }} weitere. Wähle dafür den ganzen Ordner.</p>{% endif %}
 {% endif %}
 
 {% if share_id is not defined %}
