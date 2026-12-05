@@ -132,7 +132,8 @@ def test_host_dashboard_zeigt_ringe(logged_in):
     sh.add_share(conn, logged_in.app.state.settings.data_dir, "Animes", "Animes")
     conn.close()
     page = logged_in.get("/").text
-    assert "Speicher je Freigabe" in page and "stroke-dasharray" in page and 'class="rw"' in page
+    assert "Speicher je Freigabe" in page and 'class="rw"' in page
+    assert "stroke-dasharray" not in page  # bei 0 % wird kein Bogen gezeichnet (sonst bliebe ein Punkt)
 
 
 def test_host_dashboard_ohne_freigaben_bricht_nicht(logged_in):
@@ -165,3 +166,11 @@ def test_aktivitaet_scrollbox_und_scans_vor_zugriffen(logged_in):
     page = logged_in.get("/activity").text
     assert 'class="scrollbox"' in page and "Abgewiesen" in page or "abgewiesen" in page.lower()
     assert "scrollbox" in (Path(__file__).parent.parent / "app" / "templates" / "host" / "activity.html").read_text()
+
+
+def test_ring_zeichnet_bogen_nur_ueber_null():
+    from app.web import templates
+    macro = templates.env.get_template("_charts.html").module
+    assert "stroke-dasharray" not in str(macro.ring(0, "0 %", "fertig", "leer"))
+    voll = str(macro.ring(50, "50 %", "fertig", "halb"))
+    assert f'stroke-dasharray="{charts.ring_dash(50)} 251.4"' in voll and "50 %" in voll
