@@ -33,10 +33,22 @@
     Gestartet am {{ last_run.started_at|localtime }}{% if last_run.reason %} ({{ last_run.reason }}){% endif %}<br>
     {{ last_run.downloaded_files|dateien }} geladen ({{ last_run.downloaded_bytes|filesize }})
     {% if last_run.adopted_files %} · {{ last_run.adopted_files|number }} übernommen{% endif %}
+    {% if last_run.moved_files %} · {{ last_run.moved_files|number }} umbenannt{% endif %}
+    {% if last_run.removed_files %} · {{ last_run.removed_files|number }} entfernt{% endif %}
     {% if last_run.conflicts %} · {{ last_run.conflicts|number }} Konflikt{{ "e" if last_run.conflicts != 1 }}{% endif %}
     {% if last_run.skipped_files %} · {{ last_run.skipped_files|number }} übersprungen{% endif %}
     {% if last_run.failed_files %} · <span class="state-bad">{{ last_run.failed_files|number }} fehlgeschlagen</span>{% endif %}
   </p>
+  {% if last_run.paused_files %}
+  <div class="notice notice-warn" role="alert">
+    Löschungen pausiert: {{ last_run.paused_files|number }} Datei{{ "en" if last_run.paused_files != 1 }}, die beim Host fehlen,
+    wurden nicht entfernt (Schutz bei vielen Löschungen). Prüfe unter „Aktivität“, ob der Host in Ordnung ist.
+    <form method="post" action="/sync/start" style="margin-top:.5rem">
+      <input type="hidden" name="confirm_deletions" value="1">
+      <button class="btn" type="submit">Trotzdem entfernen</button>
+    </form>
+  </div>
+  {% endif %}
   {% if last_run.error %}<div class="notice notice-error">{{ last_run.error }}</div>{% endif %}
   {% if last_run.status in ("abgebrochen", "unterbrochen") %}<p class="muted">Beim nächsten Sync geht es dort weiter, wo es aufgehört hat.</p>{% endif %}
   {% if next_run %}<p class="muted">Nächster automatischer Sync: {{ next_run|localtime }}</p>{% endif %}

@@ -52,6 +52,27 @@ def put_local(conn: sqlite3.Connection, share_id: int, path: str, state: FileSta
     conn.commit()
 
 
+@dataclass(frozen=True)
+class LocalFile:
+    path: str
+    state: FileState
+
+
+def list_local(conn: sqlite3.Connection, share_id: int) -> list[LocalFile]:
+    """Alles, was der Client für diese Freigabe geladen (oder übernommen) hat."""
+    rows = conn.execute("SELECT * FROM local_files WHERE share_id = ? ORDER BY path", (share_id,)).fetchall()
+    return [LocalFile(r["path"], _state(r)) for r in rows]
+
+
+def count_local(conn: sqlite3.Connection, share_id: int) -> int:
+    return conn.execute("SELECT COUNT(*) FROM local_files WHERE share_id = ?", (share_id,)).fetchone()[0]
+
+
+def delete_local(conn: sqlite3.Connection, share_id: int, path: str) -> None:
+    conn.execute("DELETE FROM local_files WHERE share_id = ? AND path = ?", (share_id, path))
+    conn.commit()
+
+
 def get_download(conn: sqlite3.Connection, share_id: int, path: str) -> FileState | None:
     return _state(conn.execute("SELECT * FROM downloads WHERE share_id = ? AND path = ?", (share_id, path)).fetchone())
 
@@ -84,11 +105,12 @@ def finish_run(conn: sqlite3.Connection, run_id: int, status: str, totals: dict,
     conn.execute(
         "UPDATE sync_runs SET finished_at = ?, status = ?, planned_files = ?, planned_bytes = ?, "
         "downloaded_files = ?, downloaded_bytes = ?, adopted_files = ?, conflicts = ?, skipped_files = ?, "
-        "failed_files = ?, error = ? WHERE id = ?",
+        "failed_files = ?, moved_files = ?, removed_files = ?, paused_files = ?, error = ? WHERE id = ?",
         (
             format_time(utc_now()), status, totals["planned_files"], totals["planned_bytes"],
             totals["downloaded_files"], totals["downloaded_bytes"], totals["adopted_files"],
-            totals["conflicts"], totals["skipped_files"], totals["failed_files"], error, run_id,
+            totals["conflicts"], totals["skipped_files"], totals["failed_files"],
+            totals.get("moved_files", 0), totals.get("removed_files", 0), totals.get("paused_files", 0), error, run_id,
         ),
     )
     conn.commit()

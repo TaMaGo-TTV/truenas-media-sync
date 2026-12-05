@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Vorschau: Umbenannt und gelöscht{% endblock %}
+{% block content %}
+<h1>Vorschau</h1>
+<p class="muted">So sähe der nächste Sync aus. Es wird nichts verändert, nichts geladen und nichts entfernt.</p>
+
+{% if result.error %}
+<div class="notice notice-error" role="alert">{{ result.error }}</div>
+{% else %}
+{% if not result.supported %}
+<div class="notice notice-warn">Der Host ist älter und kann nicht melden, was gelöscht oder umbenannt wurde. Das wird erst nach einem Update des Hosts erkannt.</div>
+{% endif %}
+
+<h2>Umbenannt auf dem Host ({{ result.moves|length|number }})</h2>
+{% if result.moves %}
+<div class="card">
+  <p class="muted">Diese Dateien werden lokal umbenannt (verschoben), nichts wird neu geladen.</p>
+  <ul class="plain">
+    {% for share, old, new in result.moves[:limit] %}
+    <li><span class="path">{{ share }}/{{ old }}<br>→ {{ share }}/{{ new }}</span></li>
+    {% endfor %}
+  </ul>
+  {% if result.moves|length > limit %}<p class="muted">… und {{ (result.moves|length - limit)|number }} weitere.</p>{% endif %}
+</div>
+{% else %}
+<div class="card"><p class="muted">Keine.</p></div>
+{% endif %}
+
+<h2>Auf dem Host gelöscht ({{ result.removals|length|number }})</h2>
+<div class="card">
+  <p>Eingestellt: <strong>{% if result.settings.mode == "behalten" %}Behalten{% elif result.settings.mode == "papierkorb" %}In den Papierkorb ({{ result.settings.trash_days }} Tage){% else %}Sofort löschen{% endif %}</strong></p>
+  {% if result.settings.mode == "behalten" %}
+  <p class="muted">Bei „Behalten“ bleiben diese Dateien liegen. Sie werden nur gezählt.</p>
+  {% endif %}
+  {% for p in result.paused %}
+  <div class="notice notice-warn">Pausiert für „{{ p.share }}“: {{ p.count|number }} von {{ p.registered|number }} Dateien
+    wären weg, mehr als {{ result.settings.pause_pct }} %. Es würde nichts entfernt, bis du es im Dashboard bestätigst.</div>
+  {% endfor %}
+  {% if result.removals %}
+  <ul class="plain">
+    {% for share, path in result.removals[:limit] %}
+    <li><span class="path">{{ share }}/{{ path }}</span></li>
+    {% endfor %}
+  </ul>
+  {% if result.removals|length > limit %}<p class="muted">… und {{ (result.removals|length - limit)|number }} weitere.</p>{% endif %}
+  {% else %}
+  <p class="muted">Keine.</p>
+  {% endif %}
+</div>
+{% endif %}
+<p><a href="/settings#geloescht">Zurück zu den Einstellungen</a></p>
+{% endblock %}

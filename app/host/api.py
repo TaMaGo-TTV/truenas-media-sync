@@ -4,7 +4,7 @@ import os
 import sqlite3
 import stat
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -83,12 +83,15 @@ def manifest(
     share: int | None = None,
     after: int = 0,
     limit: int = DEFAULT_PAGE,
+    include_pending: bool = Query(False, alias="all"),
     client: Client = Depends(current_client),
     db: sqlite3.Connection = Depends(get_db),
 ) -> dict:
     """Ohne `share`: die erlaubten Freigaben mit Zahlen.
     Mit `share`: die Dateiliste dieser Freigabe, seitenweise (`after` = letzte Datei-Nummer der
-    vorigen Seite, `next` in der Antwort). Nur Dateien, die fertig zum Laden sind."""
+    vorigen Seite, `next` in der Antwort). Nur Dateien, die fertig zum Laden sind.
+    Mit `all=1` kommen auch Dateien, die noch nicht fertig sind (Eintrag `ready: false`). So kann ein Client
+    unterscheiden, ob eine Datei gelöscht wurde oder nur gerade geändert wird. Die Antwort enthält dann `all: true`."""
     indexer = request.app.state.indexer
     ready_sql, ready_params = ready_filter(indexer.hash_files)
 
@@ -120,20 +123,32 @@ def manifest(
 
     chosen = _allowed_share(db, client, share)
     limit = max(1, min(limit, MAX_PAGE))
-    rows = db.execute(
-        "SELECT f.id, f.path, f.size, f.mtime_ns, f.hash FROM files f "
-        f"WHERE f.share_id = ? AND f.id > ? AND {ready_sql} ORDER BY f.id LIMIT ?",
-        [chosen.id, max(after, 0), *ready_params, limit + 1],
-    ).fetchall()
+    if include_pending:
+        rows = db.execute(
+            f"SELECT f.id, f.path, f.size, f.mtime_ns, f.hash, ({ready_sql}) AS ready FROM files f "
+            "WHERE f.share_id = ? AND f.id > ? ORDER BY f.id LIMIT ?",
+            [*ready_params, chosen.id, max(after, 0), limit + 1],
+        ).fetchall()
+    else:
+        rows = db.execute(
+            "SELECT f.id, f.path, f.size, f.mtime_ns, f.hash, 1 AS ready FROM files f "
+            f"WHERE f.share_id = ? AND f.id > ? AND {ready_sql} ORDER BY f.id LIMIT ?",
+            [chosen.id, max(after, 0), *ready_params, limit + 1],
+        ).fetchall()
     more = len(rows) > limit
     rows = rows[:limit]
+
+    def entry(r) -> dict:
+        data = {"id": r["id"], "path": r["path"], "size": r["size"], "mtime_ns": r["mtime_ns"], "hash": r["hash"]}
+        if include_pending:
+            data["ready"] = bool(r["ready"])
+        return data
+
     return {
         "share": {"id": chosen.id, "name": chosen.name},
         "hash_algorithm": HASH_ALGORITHM if indexer.hash_files else None,
-        "files": [
-            {"id": r["id"], "path": r["path"], "size": r["size"], "mtime_ns": r["mtime_ns"], "hash": r["hash"]}
-            for r in rows
-        ],
+        **({"all": True} if include_pending else {}),
+        "files": [entry(r) for r in rows],
         "next": rows[-1]["id"] if more and rows else None,
     }
 

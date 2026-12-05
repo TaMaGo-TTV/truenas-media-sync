@@ -41,6 +41,9 @@
     <div class="muted">
       {{ r.downloaded_files|dateien }} geladen ({{ r.downloaded_bytes|filesize }})
       {% if r.adopted_files %} · {{ r.adopted_files|number }} übernommen{% endif %}
+      {% if r.moved_files %} · {{ r.moved_files|number }} umbenannt{% endif %}
+      {% if r.removed_files %} · {{ r.removed_files|number }} entfernt{% endif %}
+      {% if r.paused_files %} · {{ r.paused_files|number }} Löschungen pausiert{% endif %}
       {% if r.conflicts %} · {{ r.conflicts|number }} Konflikte{% endif %}
       {% if r.skipped_files %} · {{ r.skipped_files|number }} übersprungen{% endif %}
       {% if r.failed_files %} · {{ r.failed_files|number }} fehlgeschlagen{% endif %}

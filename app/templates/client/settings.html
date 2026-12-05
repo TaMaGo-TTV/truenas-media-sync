@@ -56,6 +56,28 @@
   <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
 </form>
 
+<h2 id="geloescht">Dateien, die auf dem Host gelöscht wurden</h2>
+<form method="post" action="/settings/deletions" class="card">
+  <p class="muted">Was soll beim Client mit einer Datei geschehen, die auf dem Host gelöscht wurde? Gemeint sind nur
+    Dateien, die dieser Client selbst geladen hat und die lokal unverändert sind. Eigene Dateien im Ziel bleiben immer
+    unberührt. <strong>Umbenennen</strong> auf dem Host zählt nicht als Löschen: Die Datei wird lokal ebenfalls
+    umbenannt, ohne neu zu laden. Wer Ordner oder Regeln ändert, löscht damit nichts.</p>
+  {% for value, label in delete_modes %}
+  <label class="check"><input type="radio" name="mode" value="{{ value }}" {% if value == delete.mode %}checked{% endif %}> {{ label }}</label>
+  {% endfor %}
+  <label for="trash_days">Papierkorb: so viele Tage aufbewahren</label>
+  <input id="trash_days" name="trash_days" type="text" inputmode="numeric" autocomplete="off" value="{{ delete.trash_days }}">
+  <p class="muted">Der Papierkorb ist der Ordner <span class="path">.papierkorb</span> im Zielordner, neben den
+    Freigabe-Ordnern (nicht darin, ein Medienserver sieht ihn also nicht). Nach dieser Zeit wird er endgültig geleert.</p>
+  <label for="pause_pct">Schutz: pausieren ab so viel Prozent auf einmal</label>
+  <input id="pause_pct" name="pause_pct" type="text" inputmode="numeric" autocomplete="off" value="{{ delete.pause_pct }}">
+  <p class="muted">Fehlen beim Host auf einmal mehr als so viele Prozent der geladenen Dateien einer Freigabe (und
+    mindestens 10), wird nichts entfernt. Das schützt, wenn beim Host eine Platte fehlt oder etwas falsch eingehängt ist.
+    Im Dashboard kannst du das Entfernen dann bewusst bestätigen.</p>
+  <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
+  <a class="btn btn-wide" href="/settings/deletions/preview">Vorschau: Was würde jetzt umbenannt oder entfernt?</a>
+</form>
+
 {% if connection %}
 <h2 id="speedtest">Geschwindigkeitstest</h2>
 <div class="card">

@@ -215,6 +215,10 @@ def _add_column(conn: sqlite3.Connection, table: str, column: str, definition: s
 def _migrate(conn: sqlite3.Connection) -> None:
     _add_column(conn, "scan_runs", "reason", "TEXT")
     _add_column(conn, "host_connections", "proxy", "TEXT")
+    # Sync-Läufe: umbenannt (lokal verschoben statt neu geladen), entfernt (Papierkorb/gelöscht), pausiert (Schutz)
+    _add_column(conn, "sync_runs", "moved_files", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(conn, "sync_runs", "removed_files", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(conn, "sync_runs", "paused_files", "INTEGER NOT NULL DEFAULT 0")
     # Standort-Bindung: zuletzt gesehene Adresse und zuletzt abgewiesene Adresse eines Clients
     _add_column(conn, "clients", "last_ip", "TEXT")
     _add_column(conn, "clients", "blocked_ip", "TEXT")

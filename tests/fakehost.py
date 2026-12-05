@@ -42,6 +42,8 @@ class FakeHost:
         self.corrupt: list[bool] = []  # je Abruf: ein Byte verfälschen
         self.on_chunk = None
         self.drop_mtime_header = False
+        self.supports_all = True  # False: so wie ein älterer Host, der „all=1“ nicht kennt
+        self.pending: set[tuple[int, str]] = set()  # (Freigabe, Pfad) von Dateien, die noch nicht fertig sind
         self._next_id = 1
 
     def add(self, path: str, content: bytes, mtime_ns: int = 1_700_000_000_000_000_000, share: int = 1, hash: str | None = "auto"):
@@ -59,6 +61,13 @@ class FakeHost:
 
     def remove(self, path: str, share: int = 1):
         del self.shares[share]["files"][path]
+
+    def rename(self, old: str, new: str, share: int = 1):
+        files = self.shares[share]["files"]
+        entry = files.pop(old)
+        entry["id"] = self._next_id  # eine neue Zeile im Index, wie nach einem Scan
+        self._next_id += 1
+        files[new] = entry
 
     def file_requests(self):
         return [entry for entry in self.log if entry[0] == "/api/file"]
@@ -81,11 +90,21 @@ class FakeHost:
             if share is None:
                 return httpx.Response(404, json={"detail": "x"})
             after, limit = int(params.get("after", 0)), int(params.get("limit", 5000))
-            rows = sorted((f["id"], p, f) for p, f in share["files"].items() if f["id"] > after)
+            everything = "all" in params and self.supports_all
+            sid = int(params["share"])
+            rows = sorted((f["id"], p, f) for p, f in share["files"].items()
+                          if f["id"] > after and (everything or (sid, p) not in self.pending))
             page = rows[:limit]
+
+            def entry(i, p, f):
+                data = {"id": i, "path": p, "size": len(f["content"]), "mtime_ns": f["mtime_ns"], "hash": f["hash"]}
+                if everything:
+                    data["ready"] = (sid, p) not in self.pending
+                return data
+
             return httpx.Response(200, json={
-                "files": [{"id": i, "path": p, "size": len(f["content"]), "mtime_ns": f["mtime_ns"], "hash": f["hash"]}
-                          for i, p, f in page],
+                **({"all": True} if everything else {}),
+                "files": [entry(i, p, f) for i, p, f in page],
                 "next": page[-1][0] if len(rows) > limit else None})
         if path == "/api/file":
             return self._file(request, params)
