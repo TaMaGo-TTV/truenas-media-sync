@@ -7,7 +7,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from app import __version__, netutil
@@ -174,3 +174,41 @@ def login(request: Request, password: str = Form("")):
 def logout(request: Request):
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
+
+
+_SERVICE_WORKER = """// Media Sync: macht die Seite installierbar. Es wird nichts zwischengespeichert.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", () => {});
+"""
+
+
+@router.get("/manifest.webmanifest")
+def manifest():
+    """Beschreibung der App für „Zum Startbildschirm hinzufügen“ (ohne Login, enthält nichts Geheimes)."""
+    data = {
+        "name": "Media Sync",
+        "short_name": "Media Sync",
+        "description": "Medien zwischen zwei TrueNAS-Servern synchron halten",
+        "lang": "de",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#0a0f1e",
+        "theme_color": "#4f46e5",
+        "icons": [
+            {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+        ],
+    }
+    return JSONResponse(data, media_type="application/manifest+json")
+
+
+@router.get("/sw.js")
+def service_worker():
+    return Response(_SERVICE_WORKER, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/favicon.ico")
+def favicon():
+    return FileResponse(BASE_DIR / "static" / "icons" / "favicon.ico", media_type="image/x-icon")
