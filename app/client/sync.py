@@ -621,6 +621,7 @@ class SyncEngine:
                 continue
             name = allowed[share_id]
             present: set[str] = set()  # alles, was der Host kennt (auch Dateien, die gerade noch nicht fertig sind)
+            in_progress: set[tuple[int, int]] = set()  # (Größe, Änderungszeit) der Dateien, die noch nicht fertig sind
             share_items: list[Item] = []
             for entry in host.iter_files(share_id, include_pending=True):
                 if self._cancel.is_set():
@@ -631,6 +632,7 @@ class SyncEngine:
                 path = entry["path"]
                 present.add(path)
                 if not entry.get("ready", True):
+                    in_progress.add((entry["size"], entry["mtime_ns"]))
                     continue  # kommt, sobald sie fertig ist; gelöscht ist sie jedenfalls nicht
                 if not sel_mod.covers(selections, share_id, path):
                     continue
@@ -656,6 +658,10 @@ class SyncEngine:
                         and sel_mod.covers(selections, share_id, r.path)
                         and rule_filter.check(r.path, r.state.size)[0]]
             for row in match_renames(share_items, vanished):
+                if (row.state.size, row.state.mtime_ns) in in_progress:
+                    # Wurde vermutlich gerade umbenannt: der Host berechnet unter dem neuen Namen noch die Prüfsumme.
+                    # Erst entscheiden, wenn die neue Datei fertig ist, sonst würde sie neu geladen.
+                    continue
                 plan.removals.append(Removal(share_id, name, row.path, row.state))
             plan.moves.extend(i for i in share_items if i.action == "move")
             plan.items.extend(i for i in share_items if i.action != "move")

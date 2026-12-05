@@ -266,7 +266,9 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   nichts. Nur lokal unveränderte Dateien (gleiche Größe) werden entfernt; eigene Dateien nie. Umbenennen auf dem
   Host zählt NICHT als Löschen: eine neue Datei mit gleicher Größe und Prüfsumme (ohne Prüfsumme: Größe und
   Änderungszeit) wie eine verschwundene wird lokal verschoben statt neu geladen (in jedem Modus, auch ganze Ordner;
-  jede lokale Datei nur einmal zugeordnet, Ziel nie überschrieben, sonst normaler Download). Schutz: werden in einer
+  jede lokale Datei nur einmal zugeordnet, Ziel nie überschrieben, sonst normaler Download). Solange der Host unter dem neuen Namen noch die
+  Prüfsumme berechnet (Eintrag `ready: false` mit gleicher Größe und Änderungszeit), wird die verschwundene Datei
+  nicht entfernt, sondern zurückgestellt. Schutz: werden in einer
   Freigabe mehr als 20 % (einstellbar) der geladenen Dateien und mindestens 10 auf einmal entfernt, pausiert das
   Entfernen mit Warnung; Dashboard-Knopf „Trotzdem entfernen“ (`confirm_deletions`). Entfernt wird erst nach den
   Downloads und nur bei fehlerfreiem, nicht abgebrochenem Lauf. „Vorschau: Was würde umbenannt oder entfernt?“

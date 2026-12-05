@@ -361,6 +361,34 @@ def test_unfertige_datei_wird_nicht_geladen_bevor_sie_fertig_ist(env):
     assert local(env, "Serien/S00/e00.mkv").read_bytes() == b"gerade geaendert"
 
 
+def test_umbenennung_waehrend_der_host_noch_rechnet(env):
+    """Nach dem Umbenennen ist der neue Pfad beim Host erst „in Arbeit“ (Prüfsumme). Bis dahin nichts wegräumen."""
+    env.mode("loeschen")
+    populate(env, 3)
+    before = len(env.host.file_requests())
+    for i in range(3):
+        env.host.rename(f"Serien/S00/e{i:02d}.mkv", f"Serien/S01/e{i:02d}.mkv")
+        env.host.pending.add((1, f"Serien/S01/e{i:02d}.mkv"))
+    env.run()
+    assert all(local(env, f"Serien/S00/e{i:02d}.mkv").exists() for i in range(3))  # nichts entfernt
+    assert env.last()["removed_files"] == 0 and len(env.host.file_requests()) == before
+    env.host.pending.clear()  # der Host ist fertig
+    env.run()
+    assert env.last()["moved_files"] == 3 and env.last()["downloaded_files"] == 0
+    assert all(local(env, f"Serien/S01/e{i:02d}.mkv").exists() for i in range(3))
+    assert not local(env, "Serien/S00").exists()
+
+
+def test_andere_unfertige_datei_haelt_eine_echte_loeschung_nicht_auf(env):
+    env.mode("loeschen")
+    populate(env, 3)
+    env.host.remove("Serien/S00/e00.mkv")
+    env.host.add("ganz/anders.mkv", b"x" * 7, MTIME + 123456)  # andere Größe und Zeit, in Arbeit
+    env.host.pending.add((1, "ganz/anders.mkv"))
+    env.run()
+    assert not local(env, "Serien/S00/e00.mkv").exists() and env.last()["removed_files"] == 1
+
+
 def test_veraenderte_datei_wird_ersetzt_nicht_entfernt(env):
     env.mode("papierkorb")
     populate(env, 2)
