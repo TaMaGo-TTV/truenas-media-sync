@@ -117,7 +117,7 @@ def resolve_target(data_dir: Path, subdir: str) -> Path:
     """Der Ordner, in den geladen wird. Wird bei Bedarf angelegt und auf Schreibbarkeit geprüft."""
     if not data_dir.is_dir():
         raise SyncError(
-            f"Der Zielordner {data_dir} ist nicht vorhanden. Ist er im Stack eingebunden (Volume nach /data)?"
+            f"Der Zielordner {data_dir} ist nicht vorhanden. Ist er im Stack eingebunden (Volume nach {data_dir})?"
         )
     root = data_dir.resolve()
     target = (root / normalize_path(subdir)).resolve()

@@ -4,7 +4,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-VALID_ROLES = ("host", "client")
+VALID_ROLES = ("host", "client", "both")
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,10 @@ class Settings:
     public_url: str | None = None
     # Weboberfläche auch aus dem Internet erlauben. Standard: nein, nur Heimnetz/VPN (Schnittstelle /api/ immer).
     ui_allow_public: bool = False
+    # Nur bei ROLE=both: Ziel des Clients (der Host liest aus data_dir, der Client schreibt nach target_dir).
+    target_dir: Path = Path("/target")
+    # True in den beiden Teil-Apps von ROLE=both: zeigt in der Oberfläche den Umschalter Host/Client.
+    combined: bool = False
 
 
 def _parse_bool(name: str, default: bool) -> bool:
@@ -65,7 +69,7 @@ def load_settings() -> Settings:
     role = os.environ.get("ROLE", "").strip().lower()
     if role not in VALID_ROLES:
         raise RuntimeError(
-            f"Umgebungsvariable ROLE muss 'host' oder 'client' sein, ist aber: {role!r}"
+            f"Umgebungsvariable ROLE muss 'host', 'client' oder 'both' sein, ist aber: {role!r}"
         )
     return Settings(
         role=role,
@@ -81,4 +85,5 @@ def load_settings() -> Settings:
         min_free_gb=_parse_number("MIN_FREE_GB", 1.0),
         public_url=(os.environ.get("PUBLIC_URL", "").strip().rstrip("/") or None),
         ui_allow_public=_parse_bool("UI_ALLOW_PUBLIC", False),
+        target_dir=Path(os.environ.get("TARGET_DIR", "/target")),
     )

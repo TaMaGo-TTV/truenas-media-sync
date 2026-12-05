@@ -1,6 +1,7 @@
 """Einstiegspunkt: baut die FastAPI-App passend zur ROLE."""
 
 from contextlib import asynccontextmanager
+from dataclasses import replace
 
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
@@ -8,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__, web
+from app.combined import ModeDispatch
 from app.netutil import PrivateUiOnly
 from app.api import health
 from app.auth import LoginLimiter, NotAuthenticated, resolve_secret_key
@@ -20,8 +22,32 @@ from app.host.indexer import Indexer
 SESSION_MAX_AGE = 7 * 24 * 3600  # Anmeldung bleibt 7 Tage
 
 
+def create_combined_app(settings: Settings) -> FastAPI:
+    """ROLE=both: eine Host-App und eine Client-App im selben Prozess, dazu eine Weiche davor (siehe combined.py)."""
+    host_app = create_app(replace(settings, role="host", combined=True))
+    client_app = create_app(replace(settings, role="client", data_dir=settings.target_dir, combined=True))
+    # Gemeinsame Anmeldung (gleiches Cookie, gleicher Schlüssel) und gemeinsame Bremse gegen falsche Passwörter.
+    client_app.state.login_limiter = host_app.state.login_limiter
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        async with host_app.router.lifespan_context(host_app), client_app.router.lifespan_context(client_app):
+            yield
+
+    app = FastAPI(title="TrueNAS Media Sync (host + client)", version=__version__, lifespan=lifespan)
+    app.state.settings = settings
+    app.state.host_app = host_app
+    app.state.client_app = client_app
+    app.add_middleware(ModeDispatch, host_app=host_app, client_app=client_app)
+    # Zuletzt hinzugefügt = ganz außen: aus dem Internet erreicht nur `/api/…` die Apps (auch `/switch/…` nicht).
+    app.add_middleware(PrivateUiOnly, allow_public=settings.ui_allow_public)
+    return app
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or load_settings()
+    if settings.role == "both":
+        return create_combined_app(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

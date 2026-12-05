@@ -99,7 +99,8 @@ app/
   entrypoint.py    # Start im Container: wechselt bei PUID/PGID den Benutzer, startet dann die App
   netutil.py       # Herkunft einer Anfrage: echte Adresse hinter dem Proxy, „Heimnetz oder Internet?“,
                    #                  Schutz „Oberfläche nur aus Heimnetz/VPN“
-  main.py          # FastAPI-App, bindet je nach ROLE die passenden Router ein
+  main.py          # FastAPI-App, bindet je nach ROLE die passenden Router ein (ROLE=both: beide Apps + Weiche)
+  combined.py      # ROLE=both: Weiche zwischen Host- und Client-App (Cookie mediasync_mode, POST /switch/…)
   config.py        # Einstellungen aus Umgebungsvariablen
   auth.py          # Login (Admin-Passwort), Login-Bremse, Cookie-Schlüssel
   db.py            # SQLite in /config (Schema wird beim Öffnen sichergestellt)
@@ -120,6 +121,7 @@ app/
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
 docs/vpn/          # VPN (Tailscale): Stack-Vorlagen für Host und Client, Zugriffsregeln, Anleitung
 docs/nginx/        # Direkte HTTPS-Verbindung über Nginx Proxy Manager (ohne VPN)
+docs/test/         # Testbetrieb auf einem einzigen Server (ROLE=both): Stack-Vorlage und Anleitung
 tests/             # pytest-Tests
 Dockerfile
 docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
@@ -129,11 +131,12 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
 ## 7. Umgebungsvariablen
 | Variable | Bedeutung |
 |---|---|
-| `ROLE` | `host` oder `client` (Pflicht) |
+| `ROLE` | `host`, `client` oder `both` (Pflicht). `both`: ein Container ist Host und Client zugleich, die Oberfläche schaltet um (Knopf „Zu Client“/„Zu Host“ oben). `/api/…` gehört immer dem Host. Nützlich zum Testen auf einem einzigen Server (`docs/test/`) |
 | `ADMIN_PASSWORD` | Passwort der Weboberfläche. Ohne Passwort ist keine Anmeldung möglich |
 | `SECRET_KEY` | optional, signiert die Login-Cookies. Sonst wird `/config/secret_key` erzeugt |
 | `CONFIG_DIR` | Standard `/config` (Datenbank, Schlüssel) |
-| `DATA_DIR` | Standard `/data` (Host: Daten nur lesend; Client: Ziel) |
+| `DATA_DIR` | Standard `/data` (Host: Daten nur lesend; Client: Ziel). Bei `ROLE=both` nur die Daten des Hosts |
+| `TARGET_DIR` | Nur `ROLE=both`: Ziel des Clients, Standard `/target` (muss als Volume eingebunden sein, sonst meldet der Client es). Der Client schreibt nie nach `DATA_DIR` |
 | `PORT` | Standard `8000` im Container |
 | `SCAN_INTERVAL_HOURS` | Host: Pause zwischen automatischen Scans, Standard `24`, `0` = nur manuell. Der erste Scan ist immer manuell |
 | `HASH_FILES` | Host: `1` (Standard) berechnet Prüfsummen, `0` scannt nur die Dateiliste |
@@ -246,6 +249,13 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   Zähler-Rücksetzung (Neustart der Box) wird übersprungen, 32-Bit-Zähler älterer Boxen laufen über. Adresse der
   Fritz!Box: nur Heimnetz-IPv4 oder `fritz.box`. Mit einem echten Serverstart gegen eine Fritz!Box-Attrappe geprüft
   (Fremd-Upload 0 → 4,38 MB/s, 3 MB/s → 1,52 MB/s). Mit einer echten Fritz!Box im Dauerbetrieb noch nicht
+- Gemeinsamer Betrieb `ROLE=both`: fertig. Zwei vollständige Apps (Host, Client) im selben Prozess mit gemeinsamer
+  Konfiguration, Datenbank und Anmeldung (gleicher Cookie-Schlüssel, gemeinsame Passwort-Bremse). Eine Weiche
+  (`combined.py`) schickt `/api/…` immer an den Host, alles andere an die gewählte Oberfläche (Cookie
+  `mediasync_mode`, Standard Host). `POST /switch/host|client` schaltet um (aus dem Internet: 404). Der Host liest
+  `DATA_DIR` (`:ro`), der Client schreibt nach `TARGET_DIR`. Beide Dienste (Indexer, Sync-Planer, Fritz!Box-Messung)
+  starten und stoppen zusammen. Ohne eingebundenes `TARGET_DIR` meldet der Client den Fehler (das Image legt `/target`
+  bewusst nicht an). Mit echtem Server geprüft: ein Container gibt frei, der Client lädt sich selbst
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
