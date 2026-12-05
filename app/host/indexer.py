@@ -177,7 +177,9 @@ class Indexer:
         watch_changes: bool = True,
         settle_seconds: float = 60.0,
         hash_workers: int = 0,
+        notifier=None,
     ) -> None:
+        self.notifier = notifier  # optional: meldet fehlgeschlagene Scans aufs Handy
         self.config_dir = config_dir
         self.data_dir = data_dir
         self.hash_files = hash_files
@@ -455,6 +457,11 @@ class Indexer:
                 ),
             )
             conn.commit()
+            if status == ERROR and self.notifier is not None:
+                try:
+                    self.notifier.scan_failed(errors)
+                except Exception:  # eine Benachrichtigung darf nie den Scan stören
+                    log.exception("Benachrichtigung zum Scan fehlgeschlagen")
         finally:
             conn.close()
             self._update(running=False, phase="", share="", current="")

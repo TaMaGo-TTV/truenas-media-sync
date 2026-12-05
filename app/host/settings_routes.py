@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from app.auth import require_login
 from app.db import get_db
+from app.notify_routes import page_context as notify_context
 from app.host import adaptive as ad
 from app.host import bandwidth as bw
 from app.web import flash, render
@@ -28,6 +29,7 @@ def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **ex
         "day_names": bw.DAY_NAMES,
         "form": {"days": set(range(7)), "start": "22:00", "end": "06:00", "limit": ""},
         "bw": bw,
+        "notify": notify_context(request, db),
         "adaptive": adaptive,
         "monitor": request.app.state.monitor.snapshot(),
         "adaptive_form": {

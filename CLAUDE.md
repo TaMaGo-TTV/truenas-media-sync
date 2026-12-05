@@ -99,6 +99,8 @@ app/
   entrypoint.py    # Start im Container: wechselt bei PUID/PGID den Benutzer, startet dann die App
   netutil.py       # Herkunft einer Anfrage: echte Adresse hinter dem Proxy, „Heimnetz oder Internet?“,
                    #                  Schutz „Oberfläche nur aus Heimnetz/VPN“
+  notify.py        # Benachrichtigungen (ntfy, Telegram): Einstellungen, Senden im Hintergrund, Nachrichtentexte
+  notify_routes.py # Einstellungen dazu (Speichern, Testnachricht, Löschen), für Host und Client
   main.py          # FastAPI-App, bindet je nach ROLE die passenden Router ein (ROLE=both: beide Apps + Weiche)
   combined.py      # ROLE=both: Weiche zwischen Host- und Client-App (Cookie mediasync_mode, POST /switch/…)
   config.py        # Einstellungen aus Umgebungsvariablen
@@ -121,6 +123,7 @@ app/
   static/          # app.css (Mobile-First, dunkel/hell), theme.js
 docs/vpn/          # VPN (Tailscale): Stack-Vorlagen für Host und Client, Zugriffsregeln, Anleitung
 docs/nginx/        # Direkte HTTPS-Verbindung über Nginx Proxy Manager (ohne VPN)
+docs/benachrichtigungen/ # ntfy und Telegram einrichten
 docs/test/         # Testbetrieb auf einem einzigen Server (ROLE=both): Stack-Vorlage und Anleitung
 tests/             # pytest-Tests
 Dockerfile
@@ -291,6 +294,18 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   Dabei behoben (seit 0.0.17): Legt der Empfänger mitten im Download auf, merkte der Host das nicht (uvicorn verwirft
   die Daten still, `FileResponse` achtet nicht darauf) und „sendete“ bis zum Dateiende weiter. Das hielt Plätze im
   gemeinsamen Bandbreitenlimit besetzt. `ThrottledFileResponse` hört jetzt auf das Auflegen und hört sofort auf
+- Benachrichtigungen (Stufe 0.4): fertig. Einstellungen → Benachrichtigungen (Host und Client): Dienst Aus / ntfy
+  (Server, Thema mit zufälligem Vorschlag, optional Zugangs-Token; Nachricht als JSON an den Server) / Telegram
+  (Bot-Token, Chat-ID), Name in den Nachrichten, Ereignisse je Rolle, „Testnachricht senden“, „Alles löschen“.
+  Client meldet: Sync mit Fehlern, Löschungen pausiert, Sync fertig (nur bei Änderungen / immer / nie; Abbruch,
+  Pause und Neustart schweigen). Host meldet: abgewiesene Zugriffe (je Absender und Grund höchstens 1/Stunde, insgesamt
+  höchstens 6/Stunde), fehlgeschlagene Scans (höchstens alle 6 Stunden). Versand im Hintergrund (Warteschlange,
+  zweimal Wiederholung bei vorübergehenden Fehlern, keine bei falschen Zugangsdaten), Ergebnis in `notify_settings`
+  (`last_result`). Nachrichten enthalten nie Dateinamen, Pfade oder Tokens; Fehlermeldungen nennen nie ein Token;
+  Weiterleitungen werden nicht verfolgt; Tokens werden nie angezeigt (nur die letzten 4 Zeichen). Gemeinsame Tabelle
+  `notify_settings` (bei `ROLE=both` teilen sich Host und Client die Zugangsdaten; Ereignisse bleiben je Rolle).
+  Ein Fehler im Versand stört nie Sync, Scan oder Antwort. Mit Attrappen für ntfy/Telegram geprüft, NICHT mit den
+  echten Diensten
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

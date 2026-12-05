@@ -81,6 +81,12 @@ CREATE TABLE IF NOT EXISTS traffic_daily (
     PRIMARY KEY (day, client_name)
 );
 
+-- Benachrichtigungen (ntfy/Telegram): Einstellungen für Host und Client (gemeinsam, falls ROLE=both).
+CREATE TABLE IF NOT EXISTS notify_settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
 -- Welche Freigaben ein Client sehen darf.
 CREATE TABLE IF NOT EXISTS client_shares (
     client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
