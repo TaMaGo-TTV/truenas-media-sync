@@ -32,6 +32,7 @@ def sync_context(request: Request, db: sqlite3.Connection) -> dict:
         "last_run": store.last_run(db),
         "next_run": store.format_time(nxt) if nxt else None,
         "interval_hours": sync_mod.get_interval_hours(db),
+        "window_label": (lambda w: w.label if w else None)(sync_mod.get_sync_window(db)),
     }
 
 
@@ -82,10 +83,17 @@ def save_schedule(
     request: Request,
     interval: str = Form("0"),
     subdir: str = Form(""),
+    window_enabled: str = Form(""),
+    window_days: list[int] = Form([]),
+    window_start: str = Form(""),
+    window_end: str = Form(""),
     db: sqlite3.Connection = Depends(get_db),
 ):
     try:
+        # Erst alles prüfen, dann speichern: bei einem Fehler bleibt der bisherige Zeitplan unverändert.
+        window = sync_mod.parse_sync_window(window_enabled == "1", window_days, window_start, window_end)
         sync_mod.save_schedule(db, interval, subdir)
+        sync_mod.set_sync_window(db, window)
     except SyncError as exc:
         flash(request, str(exc), "error")
     else:

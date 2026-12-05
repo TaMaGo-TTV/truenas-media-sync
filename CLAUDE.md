@@ -271,8 +271,15 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   nicht entfernt, sondern zurückgestellt. Schutz: werden in einer
   Freigabe mehr als 20 % (einstellbar) der geladenen Dateien und mindestens 10 auf einmal entfernt, pausiert das
   Entfernen mit Warnung; Dashboard-Knopf „Trotzdem entfernen“ (`confirm_deletions`). Entfernt wird erst nach den
-  Downloads und nur bei fehlerfreiem, nicht abgebrochenem Lauf. „Vorschau: Was würde umbenannt oder entfernt?“
+  Downloads und nur bei fehlerfreiem, nicht abgebrochenem Lauf. „Vorschau: Was wird beim nächsten Sync umbenannt oder entfernt?“
   (`/settings/deletions/preview`) verändert nichts. Mit echtem Host (Indexer, echtes Umbenennen auf der Platte) geprüft
+- Sync-Zeitfenster (Client, Stufe 0.2): fertig. Einstellungen → Zeitplan: „Automatische Syncs nur in diesem
+  Zeitfenster“ mit Wochentagen und von/bis (auch über Mitternacht, gilt ab dem Starttag; gleiche Bausteine wie das
+  Bandbreitenlimit des Hosts), Zeit nach `TZ`. Außerhalb startet der Planer nichts. Läuft ein automatischer Sync
+  („Zeitplan“), wenn das Fenster zu Ende geht, hält ihn der Planer an (Prüfung alle 30 s; `.part`-Stücke bleiben),
+  Status „pausiert“; im nächsten Fenster geht es sofort dort weiter, wo es aufgehört hat. Von Hand gestartete Syncs
+  ignorieren das Fenster und laufen durch. Der erste Sync bleibt immer manuell. Das Dashboard zeigt das Fenster und
+  den nächsten Start (an das Fenster angepasst). Ungültige Eingaben speichern nichts (auch nicht den Abstand)
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

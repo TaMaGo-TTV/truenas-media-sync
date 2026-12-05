@@ -15,6 +15,7 @@ from app.client.hostapi import HostClient, HostError
 from app.client.kv import get_setting, set_setting
 from app.client.connection import SettingsError
 from app.db import get_db
+from app.host.bandwidth import DAY_NAMES, format_minutes
 from app.web import flash, render
 
 router = APIRouter(tags=["client"], dependencies=[Depends(require_login)], include_in_schema=False)
@@ -32,6 +33,9 @@ def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **ex
         "subdir": sync_mod.get_subdir(db),
         "target": engine.target_info(db),
         "speed": _last_speedtest(db),
+        "window": sync_mod.get_sync_window(db),
+        "day_names": DAY_NAMES,
+        "format_minutes": format_minutes,
         "delete": sync_mod.get_delete_settings(db),
         "delete_modes": sync_mod.DELETE_MODES,
     }

@@ -14,6 +14,7 @@ aus dem Zielordner herausführen würde, wird abgelehnt.
 """
 
 import errno
+import json
 import logging
 import os
 import shutil
@@ -23,7 +24,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -38,6 +39,7 @@ from app.client.hostapi import CHUNK_SIZE, HostClient, HostError
 from app.client.kv import get_setting, set_setting
 from app.client.syncstore import FileState, LocalFile
 from app.db import connect
+from app.host.bandwidth import BandwidthError, Window, local_now, parse_time
 from app.host.shares import ShareError, normalize_path
 
 log = logging.getLogger(__name__)
@@ -173,6 +175,65 @@ def save_delete_settings(conn, mode: str, trash_days_raw: str, pause_raw: str) -
 def should_pause(count: int, registered: int, pause_pct: int) -> bool:
     """Schutz: Wären auf einmal auffallend viele Dateien einer Freigabe weg, wird nichts entfernt."""
     return count >= MIN_PAUSE_FILES and count * 100 > pause_pct * max(registered, 1)
+
+
+# --- Sync-Zeitfenster: automatische Syncs nur zu bestimmten Zeiten ----------------------------------
+
+SyncWindow = Window  # Wochentage + von/bis (auch über Mitternacht), wie beim Bandbreitenlimit des Hosts
+WINDOW_KEY = "sync_window"
+
+
+def get_sync_window(conn) -> SyncWindow | None:
+    """Das eingestellte Zeitfenster, oder None (= zu jeder Zeit)."""
+    raw = get_setting(conn, WINDOW_KEY)
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+        days = tuple(sorted({int(d) for d in data["days"] if 0 <= int(d) <= 6}))
+        start, end = int(data["start"]), int(data["end"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not days or start == end or not (0 <= start < 1440 and 0 <= end < 1440):
+        return None
+    return SyncWindow(0, days, start, end, 0)
+
+
+def parse_sync_window(enabled: bool, days, start: str, end: str) -> SyncWindow | None:
+    """Prüft die Eingaben. Aus = None. Wirft SyncError mit einer Meldung für den Benutzer."""
+    if not enabled:
+        return None
+    try:
+        day_set = sorted({int(d) for d in days})
+    except (TypeError, ValueError):
+        day_set = []
+    if not day_set or any(not 0 <= d <= 6 for d in day_set):
+        raise SyncError("Zeitfenster: Bitte mindestens einen Wochentag wählen.")
+    try:
+        start_min, end_min = parse_time(start), parse_time(end)
+    except BandwidthError as exc:
+        raise SyncError(f"Zeitfenster: {exc}") from None
+    if start_min == end_min:
+        raise SyncError("Zeitfenster: „Von“ und „bis“ dürfen nicht gleich sein. Ohne Zeitfenster läuft der Sync jederzeit.")
+    return SyncWindow(0, tuple(day_set), start_min, end_min, 0)
+
+
+def set_sync_window(conn, window: SyncWindow | None) -> None:
+    value = None if window is None else json.dumps({"days": list(window.days), "start": window.start_min, "end": window.end_min})
+    set_setting(conn, WINDOW_KEY, value)
+    conn.commit()
+
+
+def next_open(window: SyncWindow, after: datetime) -> datetime:
+    """Der früheste Zeitpunkt ab `after` (Ortszeit), an dem das Zeitfenster offen ist."""
+    if window.matches(after):
+        return after
+    for offset in range(9):
+        day = after + timedelta(days=offset)
+        candidate = day.replace(hour=window.start_min // 60, minute=window.start_min % 60, second=0, microsecond=0)
+        if candidate > after and window.matches(candidate):
+            return candidate
+    return after
 
 
 def resolve_target(data_dir: Path, subdir: str) -> Path:
@@ -394,6 +455,8 @@ class SyncEngine:
         self.min_free_bytes = min_free_bytes
         self.retry_delays = retry_delays
         self._disk_free: Callable[[Path], int] = lambda p: shutil.disk_usage(p).free
+        self._local_now: Callable[[], datetime] = local_now  # Ortszeit (Zeitzone TZ), Tests tauschen es aus
+        self._window_closed = False
 
         self._lock = threading.Lock()
         self._progress = SyncProgress()
@@ -438,6 +501,7 @@ class SyncEngine:
             if self._progress.running:
                 return False
             self._cancel.clear()
+            self._window_closed = False
             self._base_done = 0
             self._transferred = 0
             self._speed_t = time.monotonic()
@@ -490,11 +554,14 @@ class SyncEngine:
             if interval <= 0 or conn_mod.get_connection(conn) is None or not sel_mod.list_selections(conn):
                 return False
             last = store.last_run(conn)
+            window = get_sync_window(conn)
         finally:
             conn.close()
+        if window is not None and not window.matches(self._local_now()):
+            return False  # außerhalb des Zeitfensters startet nichts von selbst
         if last is None:
             return False
-        if last["status"] == store.INTERRUPTED:
+        if last["status"] in (store.INTERRUPTED, store.PAUSED):
             return True
         if last["status"] == store.RUNNING:
             return False
@@ -505,7 +572,32 @@ class SyncEngine:
         last = store.last_run(conn)
         if interval <= 0 or last is None:
             return None
-        return store.parse_time(last["started_at"]) + timedelta(hours=interval)
+        due_at = store.parse_time(last["started_at"]) + timedelta(hours=interval)
+        if last["status"] in (store.INTERRUPTED, store.PAUSED):
+            due_at = store.utc_now()  # geht weiter, sobald es geht
+        window = get_sync_window(conn)
+        if window is not None:
+            now_local = self._local_now()
+            local = max(due_at.astimezone(now_local.tzinfo), now_local)
+            due_at = next_open(window, local).astimezone(timezone.utc)
+        return due_at
+
+    def enforce_window(self) -> bool:
+        """Läuft ein automatischer Sync und das Zeitfenster ist zu Ende, wird er angehalten. Er geht im nächsten
+        Zeitfenster dort weiter, wo er aufgehört hat. Von Hand gestartete Syncs lässt das Zeitfenster in Ruhe."""
+        status = self.status()
+        if not status.running or status.cancelling or status.reason == "manuell":
+            return False
+        conn = connect(self.config_dir)
+        try:
+            window = get_sync_window(conn)
+        finally:
+            conn.close()
+        if window is None or window.matches(self._local_now()):
+            return False
+        self._window_closed = True
+        self._cancel.set()
+        return True
 
     def start_scheduler(self, first_delay: float = 20.0, tick: float = DUE_CHECK_EVERY) -> None:
         self._stop.clear()
@@ -522,6 +614,8 @@ class SyncEngine:
                 if not self.status().running and self.due():
                     log.info("Automatischer Sync startet.")
                     self.start(reason="Zeitplan")
+                elif self.enforce_window():
+                    log.info("Sync-Zeitfenster ist zu Ende, der Sync wird angehalten.")
             except Exception:
                 log.exception("Fehler im Sync-Zeitplan")
             if self._stop.wait(tick):
@@ -564,7 +658,10 @@ class SyncEngine:
             error = f"Unerwarteter Fehler: {exc}"
         finally:
             if self._cancel.is_set():
-                status = store.INTERRUPTED if self._stop.is_set() else store.CANCELLED
+                if self._stop.is_set():
+                    status = store.INTERRUPTED
+                else:
+                    status = store.PAUSED if self._window_closed else store.CANCELLED
             else:
                 status = store.ERROR if (error or totals["failed_files"]) else store.OK
             if error:

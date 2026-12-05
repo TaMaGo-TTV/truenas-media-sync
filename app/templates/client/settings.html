@@ -48,6 +48,27 @@
   </select>
   <p class="muted">Der erste Sync ist immer manuell. Danach läuft er im gewählten Abstand von selbst.</p>
 
+  <label class="check"><input type="checkbox" name="window_enabled" value="1" {% if window %}checked{% endif %}>
+    Automatische Syncs nur in diesem Zeitfenster</label>
+  <fieldset class="days">
+    <legend class="muted">Wochentage</legend>
+    {% for name in day_names %}
+    <label class="check"><input type="checkbox" name="window_days" value="{{ loop.index0 }}"
+      {% if (window and loop.index0 in window.days) or (not window) %}checked{% endif %}> {{ name }}</label>
+    {% endfor %}
+  </fieldset>
+  <label for="window_start">Von (Uhrzeit)</label>
+  <input id="window_start" name="window_start" type="text" inputmode="numeric" autocomplete="off"
+         value="{{ format_minutes(window.start_min) if window else '01:00' }}" placeholder="01:00">
+  <label for="window_end">Bis (Uhrzeit)</label>
+  <input id="window_end" name="window_end" type="text" inputmode="numeric" autocomplete="off"
+         value="{{ format_minutes(window.end_min) if window else '07:00' }}" placeholder="07:00">
+  <p class="muted">Zum Beispiel nur nachts, damit tagsüber die Leitung frei bleibt. „Bis“ darf vor „Von“ liegen
+    (22:00 bis 06:00 gilt über Mitternacht und zählt zum Tag, an dem es beginnt). Läuft ein automatischer Sync, wenn das
+    Zeitfenster endet, wird er angehalten und im nächsten Zeitfenster dort fortgesetzt, wo er aufgehört hat. Ein
+    Sync, den du selbst mit „Jetzt synchronisieren“ startest, läuft immer bis zum Ende. Die Uhrzeit richtet sich
+    nach der Zeitzone des Containers (<span class="path">TZ</span>).</p>
+
   <label for="subdir">Unterordner im Zielordner (optional)</label>
   <input id="subdir" name="subdir" type="text" value="{{ subdir }}" placeholder="z. B. Medien" autocapitalize="none" autocomplete="off" spellcheck="false">
   <p class="muted">Geladen wird nach <span class="path">{{ target.path }}</span>, darunter ein Ordner je Freigabe.
@@ -75,7 +96,7 @@
     mindestens 10), wird nichts entfernt. Das schützt, wenn beim Host eine Platte fehlt oder etwas falsch eingehängt ist.
     Im Dashboard kannst du das Entfernen dann bewusst bestätigen.</p>
   <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
-  <a class="btn btn-wide" href="/settings/deletions/preview">Vorschau: Was würde jetzt umbenannt oder entfernt?</a>
+  <a class="btn btn-wide" href="/settings/deletions/preview">Vorschau: Was wird beim nächsten Sync umbenannt oder entfernt?</a>
 </form>
 
 {% if connection %}
