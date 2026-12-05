@@ -201,7 +201,7 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   Rückwärtsstriche, NUL, Namen auf „.part“ und alles, was über Verknüpfungen aus dem Ziel herausführt,
   werden abgelehnt. Vorhandene lokale Dateien ohne Eintrag werden nur übernommen, wenn sie gleich sind, sonst
   bleiben sie unangetastet (Konflikt im Protokoll); gelöschte oder abgeschnittene lokale Dateien werden neu
-  geladen. Löschungen auf dem Host werden NICHT nachgezogen (kommt in Stufe 0.2). Zeitplan: Intervall in den
+  geladen. Gelöschte und umbenannte Dateien siehe „Löschverhalten und Umbenennen“. Zeitplan: Intervall in den
   Einstellungen, der erste Sync ist immer manuell, nach Neustart wird ein unterbrochener Sync fortgesetzt.
   Pull-vorgezogen aus Stufe 0.4: Prüfsummen-Kontrolle nach dem Download
 - VPN (Tailscale): Die App selbst bleibt VPN-neutral. Der Client kann seine Anfragen über einen optionalen
@@ -256,6 +256,23 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   `DATA_DIR` (`:ro`), der Client schreibt nach `TARGET_DIR`. Beide Dienste (Indexer, Sync-Planer, Fritz!Box-Messung)
   starten und stoppen zusammen. Ohne eingebundenes `TARGET_DIR` meldet der Client den Fehler (das Image legt `/target`
   bewusst nicht an). Mit echtem Server geprüft: ein Container gibt frei, der Client lädt sich selbst
+- Löschverhalten und Umbenennen (Client, Stufe 0.2): fertig. Einstellung (Client → Einstellungen): Behalten
+  (Standard) / In den Papierkorb / Sofort löschen; Papierkorb `<Ziel>/.papierkorb/<JJJJ-MM-TT>/<Freigabe>/<Pfad>`
+  (neben den Freigabe-Ordnern, nicht darin), nach 30 Tagen (einstellbar) endgültig geleert, auch im Modus Behalten.
+  Host: `GET /api/manifest?share=&all=1` liefert zusätzlich Dateien, die noch nicht fertig sind (`ready: false`,
+  Antwort enthält `all: true`); ein Host ohne das gilt als „zu alt“: dann wird nichts erkannt, der Sync läuft normal.
+  „Gelöscht“ = die Datei steht in `local_files` (der Client hat sie selbst geladen), fehlt in der vollständigen
+  Liste des Hosts, ist noch ausgewählt und passt zu den Regeln. Abwählen von Ordnern oder neue Regeln löschen
+  nichts. Nur lokal unveränderte Dateien (gleiche Größe) werden entfernt; eigene Dateien nie. Umbenennen auf dem
+  Host zählt NICHT als Löschen: eine neue Datei mit gleicher Größe und Prüfsumme (ohne Prüfsumme: Größe und
+  Änderungszeit) wie eine verschwundene wird lokal verschoben statt neu geladen (in jedem Modus, auch ganze Ordner;
+  jede lokale Datei nur einmal zugeordnet, Ziel nie überschrieben, sonst normaler Download). Solange der Host unter dem neuen Namen noch die
+  Prüfsumme berechnet (Eintrag `ready: false` mit gleicher Größe und Änderungszeit), wird die verschwundene Datei
+  nicht entfernt, sondern zurückgestellt. Schutz: werden in einer
+  Freigabe mehr als 20 % (einstellbar) der geladenen Dateien und mindestens 10 auf einmal entfernt, pausiert das
+  Entfernen mit Warnung; Dashboard-Knopf „Trotzdem entfernen“ (`confirm_deletions`). Entfernt wird erst nach den
+  Downloads und nur bei fehlerfreiem, nicht abgebrochenem Lauf. „Vorschau: Was würde umbenannt oder entfernt?“
+  (`/settings/deletions/preview`) verändert nichts. Mit echtem Host (Indexer, echtes Umbenennen auf der Platte) geprüft
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich

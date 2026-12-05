@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -36,7 +36,7 @@ from app.client import syncstore as store
 from app.client.connection import describe_error
 from app.client.hostapi import CHUNK_SIZE, HostClient, HostError
 from app.client.kv import get_setting, set_setting
-from app.client.syncstore import FileState
+from app.client.syncstore import FileState, LocalFile
 from app.db import connect
 from app.host.shares import ShareError, normalize_path
 
@@ -47,6 +47,13 @@ MAX_RESTARTS = 3
 INTERVAL_CHOICES = [(0, "Aus (nur von Hand)"), (1, "Jede Stunde"), (3, "Alle 3 Stunden"), (6, "Alle 6 Stunden"),
                     (12, "Alle 12 Stunden"), (24, "Einmal am Tag")]
 DUE_CHECK_EVERY = 30.0
+
+# Verhalten bei Dateien, die auf dem Host gelöscht wurden
+DELETE_MODES = [("behalten", "Behalten"), ("papierkorb", "In den Papierkorb verschieben"), ("loeschen", "Sofort löschen")]
+DEFAULT_TRASH_DAYS = 30
+DEFAULT_PAUSE_PCT = 20  # werden mehr Dateien einer Freigabe auf einmal entfernt, pausiert der Lauf
+MIN_PAUSE_FILES = 10  # ... aber erst ab so vielen Dateien (bei winzigen Freigaben wäre jeder Fall „viel“)
+TRASH_DIR = ".papierkorb"
 
 
 class SyncError(ValueError):
@@ -111,6 +118,61 @@ def save_schedule(conn, interval_raw: str, subdir_raw: str) -> None:
     set_setting(conn, "sync_interval_hours", f"{interval:g}" if interval else None)
     set_setting(conn, "target_subdir", subdir or None)
     conn.commit()
+
+
+@dataclass(frozen=True)
+class DeleteSettings:
+    mode: str = "behalten"
+    trash_days: int = DEFAULT_TRASH_DAYS
+    pause_pct: int = DEFAULT_PAUSE_PCT
+
+
+def get_delete_settings(conn) -> DeleteSettings:
+    mode = get_setting(conn, "delete_mode")
+
+    def number(key: str, default: int, low: int, high: int) -> int:
+        """Unbrauchbare oder unsinnige Werte fallen auf den Standard zurück (nicht auf die Grenze)."""
+        try:
+            value = int(get_setting(conn, key) or default)
+        except ValueError:
+            return default
+        return value if low <= value <= high else default
+
+    return DeleteSettings(
+        mode if mode in dict(DELETE_MODES) else "behalten",
+        number("trash_days", DEFAULT_TRASH_DAYS, 1, 3650),
+        number("delete_pause_pct", DEFAULT_PAUSE_PCT, 1, 100),
+    )
+
+
+def save_delete_settings(conn, mode: str, trash_days_raw: str, pause_raw: str) -> DeleteSettings:
+    if mode not in dict(DELETE_MODES):
+        raise SyncError("Bitte eine der drei Möglichkeiten wählen.")
+
+    def number(raw: str, default: int, low: int, high: int, what: str) -> int:
+        text = (raw or "").strip()
+        if not text:
+            return default
+        try:
+            value = int(text)
+        except ValueError:
+            raise SyncError(f"{what}: Bitte eine ganze Zahl eingeben.") from None
+        if not low <= value <= high:
+            raise SyncError(f"{what}: Bitte eine Zahl zwischen {low} und {high} eingeben.")
+        return value
+
+    days = number(trash_days_raw, DEFAULT_TRASH_DAYS, 1, 3650, "Aufbewahrung im Papierkorb (Tage)")
+    pct = number(pause_raw, DEFAULT_PAUSE_PCT, 1, 100, "Schutz bei vielen Löschungen (Prozent)")
+    set_setting(conn, "delete_mode", None if mode == "behalten" else mode)
+    set_setting(conn, "trash_days", None if days == DEFAULT_TRASH_DAYS else str(days))
+    set_setting(conn, "delete_pause_pct", None if pct == DEFAULT_PAUSE_PCT else str(pct))
+    conn.commit()
+    return get_delete_settings(conn)
+
+
+def should_pause(count: int, registered: int, pause_pct: int) -> bool:
+    """Schutz: Wären auf einmal auffallend viele Dateien einer Freigabe weg, wird nichts entfernt."""
+    return count >= MIN_PAUSE_FILES and count * 100 > pause_pct * max(registered, 1)
 
 
 def resolve_target(data_dir: Path, subdir: str) -> Path:
@@ -206,13 +268,107 @@ class Item:
     size: int
     mtime_ns: int
     hash: str | None
-    action: str  # "download" oder "check" (lokal gibt es schon eine Datei ohne Eintrag)
+    action: str  # "download", "check" (lokal gibt es schon eine Datei ohne Eintrag) oder "move" (nur umbenannt)
     reason: str
     dest: Path
+    source: str | None = None  # bei "move": der bisherige Pfad der Datei (relativ zur Freigabe)
 
     @property
     def state(self) -> FileState:
         return FileState(self.size, self.mtime_ns, self.hash)
+
+
+@dataclass
+class Removal:
+    """Eine Datei, die auf dem Host gelöscht wurde, aber lokal noch liegt."""
+    share_id: int
+    share_name: str
+    path: str
+    state: FileState
+
+
+@dataclass
+class Plan:
+    items: list[Item] = field(default_factory=list)  # zu laden oder zu prüfen
+    moves: list[Item] = field(default_factory=list)  # nur umbenannt: lokal verschieben statt neu laden
+    removals: list[Removal] = field(default_factory=list)
+    registered: dict[int, int] = field(default_factory=dict)  # Freigabe -> Anzahl der geladenen Dateien
+
+
+def match_renames(new_items: list[Item], vanished: list[LocalFile]) -> list[LocalFile]:
+    """Ordnet neuen Dateien (action „download“, Grund „neu“) lokale Dateien zu, die auf dem Host verschwunden sind
+    und zum selben Inhalt gehören: gleiche Größe und gleiche Prüfsumme (hat eine Seite keine, genügt gleiche Größe
+    und gleiche Änderungszeit, die beim Umbenennen erhalten bleibt). Jede lokale Datei wird nur einmal zugeordnet.
+    Zugeordnete Einträge werden zu „move“. Gibt die nicht zugeordneten verschwundenen Dateien zurück."""
+    rows = sorted(vanished, key=lambda r: r.path)
+    by_hash: dict[tuple, list[int]] = {}
+    by_time: dict[tuple, list[int]] = {}
+    for index, row in enumerate(rows):
+        if row.state.hash:
+            by_hash.setdefault((row.state.size, row.state.hash), []).append(index)
+        by_time.setdefault((row.state.size, row.state.mtime_ns), []).append(index)
+    used: set[int] = set()
+
+    def take(candidates: list[int] | None, item: Item) -> int | None:
+        free = [i for i in candidates or [] if i not in used]
+        if not free:
+            return None
+        name = item.path.rsplit("/", 1)[-1]
+        same_name = [i for i in free if rows[i].path.rsplit("/", 1)[-1] == name]
+        return (same_name or free)[0]
+
+    for item in sorted((i for i in new_items if i.action == "download" and i.reason == "neu"), key=lambda i: i.path):
+        found = take(by_hash.get((item.size, item.hash)), item) if item.hash else None
+        if found is None:
+            # Ohne Prüfsumme auf einer der Seiten: Größe und Änderungszeit. Haben beide eine, müssen sie gleich sein.
+            candidates = [i for i in by_time.get((item.size, item.mtime_ns), [])
+                          if not (item.hash and rows[i].state.hash)]
+            found = take(candidates, item)
+        if found is None:
+            continue
+        used.add(found)
+        item.action, item.reason, item.source = "move", "umbenannt", rows[found].path
+    return [r for i, r in enumerate(rows) if i not in used]
+
+
+def _count_by_share(removals: list[Removal]) -> dict[int, int]:
+    counts: dict[int, int] = {}
+    for removal in removals:
+        counts[removal.share_id] = counts.get(removal.share_id, 0) + 1
+    return counts
+
+
+def _prune_empty_dirs(start: Path, stop: Path) -> None:
+    """Entfernt leere Ordner von `start` aufwärts, aber nie `stop` selbst oder etwas darüber."""
+    try:
+        stop = stop.resolve()
+        current = start.resolve()
+    except (OSError, RuntimeError):
+        return
+    while current != stop and current.is_relative_to(stop):
+        try:
+            current.rmdir()
+        except OSError:
+            return
+        current = current.parent
+
+
+def purge_trash(trash_root: Path, days: int, now: datetime) -> int:
+    """Löscht Papierkorb-Ordner (je Tag einer: JJJJ-MM-TT), die älter als `days` Tage sind. Gibt die Anzahl zurück."""
+    if trash_root.is_symlink() or not trash_root.is_dir():
+        return 0
+    removed = 0
+    for child in trash_root.iterdir():
+        try:
+            day = datetime.strptime(child.name, "%Y-%m-%d").replace(tzinfo=now.tzinfo)
+        except ValueError:
+            continue  # nichts anfassen, was nicht von uns stammt
+        if child.is_symlink() or not child.is_dir():
+            continue
+        if now - day > timedelta(days=days):
+            shutil.rmtree(child, ignore_errors=True)
+            removed += 1
+    return removed
 
 
 def _range_start(header: str | None) -> int | None:
@@ -256,18 +412,19 @@ class SyncEngine:
         with self._lock:
             return replace(self._progress, cancelling=self._cancel.is_set() and self._progress.running)
 
-    def start(self, reason: str = "manuell") -> bool:
+    def start(self, reason: str = "manuell", confirm_deletions: bool = False) -> bool:
+        """`confirm_deletions`: auch dann entfernen, wenn der Schutz bei vielen Löschungen anschlagen würde."""
         if not self._reserve(reason):
             return False
-        self._thread = threading.Thread(target=self._run, args=(reason,), name="sync", daemon=True)
+        self._thread = threading.Thread(target=self._run, args=(reason, confirm_deletions), name="sync", daemon=True)
         self._thread.start()
         return True
 
-    def run_once(self, reason: str = "manuell") -> int:
+    def run_once(self, reason: str = "manuell", confirm_deletions: bool = False) -> int:
         """Läuft im aufrufenden Thread (für Tests)."""
         if not self._reserve(reason):
             raise RuntimeError("Es läuft bereits ein Sync.")
-        return self._run(reason)
+        return self._run(reason, confirm_deletions)
 
     def cancel(self) -> None:
         self._cancel.set()
@@ -393,14 +550,15 @@ class SyncEngine:
 
     # -- Ein Lauf --
 
-    def _run(self, reason: str) -> int:
+    def _run(self, reason: str, confirm_deletions: bool = False) -> int:
         conn = connect(self.config_dir)
         totals = {k: 0 for k in ("planned_files", "planned_bytes", "downloaded_files", "downloaded_bytes",
-                                 "adopted_files", "conflicts", "skipped_files", "failed_files")}
+                                 "adopted_files", "conflicts", "skipped_files", "failed_files",
+                                 "moved_files", "removed_files", "paused_files")}
         error: str | None = None
         run_id = store.start_run(conn, self.status().started_at or store.format_time(store.utc_now()), reason)
         try:
-            error = self._execute(conn, run_id, totals)
+            error = self._execute(conn, run_id, totals, confirm_deletions)
         except Exception as exc:  # unerwartet: sauber beenden statt hängen zu bleiben
             log.exception("Sync fehlgeschlagen")
             error = f"Unerwarteter Fehler: {exc}"
@@ -416,7 +574,7 @@ class SyncEngine:
             self._update(running=False, phase="", current="", speed=0.0)
         return run_id
 
-    def _execute(self, conn, run_id: int, totals: dict) -> str | None:
+    def _execute(self, conn, run_id: int, totals: dict, confirm_deletions: bool = False) -> str | None:
         connection = conn_mod.get_connection(conn)
         if connection is None:
             return "Es ist noch kein Host eingetragen (Einstellungen)."
@@ -428,51 +586,242 @@ class SyncEngine:
         except SyncError as exc:
             return str(exc)
         rule_filter = rules_mod.current_filter(conn)
+        settings = get_delete_settings(conn)
 
         try:
             with HostClient(connection, self._get_transport()) as host:
-                items = self._plan(conn, run_id, host, selections, rule_filter, target_root, totals)
+                plan = self._plan(conn, run_id, host, selections, rule_filter, target_root, totals)
                 if self._cancel.is_set():
                     return None
+                # Umbenannte Dateien werden zuerst lokal verschoben: kostet keinen Download.
+                self._do_moves(conn, run_id, plan, target_root, totals)
+                items = sorted(plan.items, key=lambda i: (i.share_name.casefold(), i.path.casefold()))
                 totals["planned_files"] = len(items)
                 totals["planned_bytes"] = sum(i.size for i in items)
                 self._update(phase="download", planned_files=len(items), planned_bytes=totals["planned_bytes"])
-                return self._download_all(conn, run_id, host, items, totals)
+                error = self._download_all(conn, run_id, host, items, totals)
+                if error is None and not self._cancel.is_set():
+                    self._do_removals(conn, run_id, plan, settings, target_root, totals, confirm_deletions)
+                    self._purge_trash(conn, run_id, target_root, settings)
+                return error
         except HostError as exc:
             return str(exc)
 
-    def _plan(self, conn, run_id, host, selections, rule_filter, target_root, totals) -> list[Item]:
+    def _plan(self, conn, run_id, host, selections, rule_filter, target_root, totals) -> Plan:
+        """Was zu tun ist. `run_id=None`: nur Vorschau, es wird nichts protokolliert."""
         allowed = {s["id"]: s["name"] for s in host.manifest().get("shares", [])}
-        items: list[Item] = []
+        plan = Plan()
+        noted_old_host = False
         for share_id in dict.fromkeys(s.share_id for s in selections):
             if share_id not in allowed:
                 label = next(s.share_name for s in selections if s.share_id == share_id)
-                store.add_event(conn, run_id, "warn", "übersprungen", None,
-                                f"Die Freigabe „{label}“ gibt es beim Host nicht mehr oder sie ist nicht freigegeben.")
+                self._note(conn, run_id, "warn", "übersprungen", None,
+                           f"Die Freigabe „{label}“ gibt es beim Host nicht mehr oder sie ist nicht freigegeben.")
                 totals["skipped_files"] += 1
                 continue
             name = allowed[share_id]
-            for entry in host.iter_files(share_id):
+            present: set[str] = set()  # alles, was der Host kennt (auch Dateien, die gerade noch nicht fertig sind)
+            in_progress: set[tuple[int, int]] = set()  # (Größe, Änderungszeit) der Dateien, die noch nicht fertig sind
+            share_items: list[Item] = []
+            for entry in host.iter_files(share_id, include_pending=True):
                 if self._cancel.is_set():
-                    return items
-                self._update(checked_files=self._progress.checked_files + 1)
+                    plan.items.extend(share_items)
+                    return plan
+                if run_id is not None:
+                    self._update(checked_files=self._progress.checked_files + 1)
                 path = entry["path"]
+                present.add(path)
+                if not entry.get("ready", True):
+                    in_progress.add((entry["size"], entry["mtime_ns"]))
+                    continue  # kommt, sobald sie fertig ist; gelöscht ist sie jedenfalls nicht
                 if not sel_mod.covers(selections, share_id, path):
                     continue
                 if not rule_filter.check(path, entry["size"])[0]:
                     continue
                 item = self._decide(conn, run_id, share_id, name, entry, target_root, totals)
                 if item is not None:
-                    items.append(item)
-        items.sort(key=lambda i: (i.share_name.casefold(), i.path.casefold()))
-        return items
+                    share_items.append(item)
+
+            if not host.pending_listing_supported:
+                # Ein älterer Host kann nicht sagen, ob etwas gelöscht oder nur in Arbeit ist: nichts davon erkennen.
+                if not noted_old_host:
+                    self._note(conn, run_id, "info", "hinweis", None,
+                               "Der Host ist älter und kann nicht melden, was gelöscht oder umbenannt wurde. "
+                               "Das wird erst nach einem Update des Hosts erkannt.")
+                    noted_old_host = True
+                plan.items.extend(share_items)
+                continue
+
+            local_rows = store.list_local(conn, share_id)
+            plan.registered[share_id] = len(local_rows)
+            vanished = [r for r in local_rows if r.path not in present
+                        and sel_mod.covers(selections, share_id, r.path)
+                        and rule_filter.check(r.path, r.state.size)[0]]
+            for row in match_renames(share_items, vanished):
+                if (row.state.size, row.state.mtime_ns) in in_progress:
+                    # Wurde vermutlich gerade umbenannt: der Host berechnet unter dem neuen Namen noch die Prüfsumme.
+                    # Erst entscheiden, wenn die neue Datei fertig ist, sonst würde sie neu geladen.
+                    continue
+                plan.removals.append(Removal(share_id, name, row.path, row.state))
+            plan.moves.extend(i for i in share_items if i.action == "move")
+            plan.items.extend(i for i in share_items if i.action != "move")
+        return plan
+
+    @staticmethod
+    def _note(conn, run_id, level, kind, path, message) -> None:
+        if run_id is not None:
+            store.add_event(conn, run_id, level, kind, path, message)
+
+    # -- Umbenannt, gelöscht --
+
+    def _do_moves(self, conn, run_id, plan: Plan, target_root: Path, totals) -> None:
+        """Umbenennung auf dem Host nachvollziehen: lokal verschieben, statt neu zu laden."""
+        for item in plan.moves:
+            if self._cancel.is_set():
+                break
+            if self._move_one(conn, run_id, item, target_root):
+                totals["moved_files"] += 1
+            else:  # geht doch nicht (Datei fehlt, verändert, Ziel belegt): ganz normal laden
+                item.action, item.reason, item.source = "download", "neu", None
+                plan.items.append(item)
+        plan.moves.clear()
+
+    def _move_one(self, conn, run_id, item: Item, target_root: Path) -> bool:
+        try:
+            src = safe_dest(target_root, item.share_name, item.source)
+        except UnsafePath:
+            return False
+        registered = store.get_local(conn, item.share_id, item.source)
+        info, target_info = _lstat(src), _lstat(item.dest)
+        if (registered is None or info is None or not stat.S_ISREG(info.st_mode)
+                or info.st_size != registered.size or target_info is not None):
+            return False
+        try:
+            item.dest.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(src, item.dest)
+        except OSError:
+            return False
+        store.put_local(conn, item.share_id, item.path, item.state)
+        store.delete_local(conn, item.share_id, item.source)
+        _prune_empty_dirs(src.parent, target_root / share_dir_name(item.share_name))
+        store.add_event(conn, run_id, "info", "umbenannt", item.path,
+                        f"Auf dem Host umbenannt (vorher: {item.source}). Lokal verschoben, nichts neu geladen.", item.size)
+        return True
+
+    def _do_removals(self, conn, run_id, plan: Plan, settings: DeleteSettings, target_root: Path, totals,
+                     confirm: bool) -> None:
+        """Auf dem Host gelöschte Dateien lokal entfernen, je nach Einstellung in den Papierkorb oder ganz."""
+        if settings.mode == "behalten" or not plan.removals:
+            return
+        by_share: dict[int, list[Removal]] = {}
+        for removal in plan.removals:
+            by_share.setdefault(removal.share_id, []).append(removal)
+        day = store.utc_now().strftime("%Y-%m-%d")
+        for share_id, removals in by_share.items():
+            registered = plan.registered.get(share_id, 0)
+            if not confirm and should_pause(len(removals), registered, settings.pause_pct):
+                percent = len(removals) * 100 / max(registered, 1)
+                store.add_event(
+                    conn, run_id, "warn", "pausiert", None,
+                    f"Löschungen pausiert: Beim Host fehlen {len(removals)} von {registered} geladenen Dateien der "
+                    f"Freigabe „{removals[0].share_name}“ ({percent:.0f} %), das sind mehr als die erlaubten "
+                    f"{settings.pause_pct} %. Es wurde nichts entfernt. Stimmt das so, im Dashboard "
+                    "„Trotzdem entfernen“ wählen.")
+                totals["paused_files"] += len(removals)
+                continue
+            for removal in removals:
+                if self._cancel.is_set():
+                    return
+                self._remove_one(conn, run_id, removal, settings, target_root, day, totals)
+
+    def _remove_one(self, conn, run_id, removal: Removal, settings: DeleteSettings, target_root: Path, day: str,
+                    totals) -> None:
+        forget = lambda: store.delete_local(conn, removal.share_id, removal.path)  # noqa: E731
+        try:
+            path = safe_dest(target_root, removal.share_name, removal.path)
+        except UnsafePath:
+            forget()
+            return
+        info = _lstat(path)
+        if info is None:  # lokal schon weg
+            forget()
+            return
+        if not stat.S_ISREG(info.st_mode) or info.st_size != removal.state.size:
+            store.add_event(conn, run_id, "warn", "übersprungen", removal.path,
+                            "Auf dem Host gelöscht, lokal aber verändert. Die Datei bleibt liegen und wird nicht mehr verwaltet.")
+            forget()
+            return
+        try:
+            if settings.mode == "loeschen":
+                path.unlink()
+                message = "Auf dem Host gelöscht, lokal entfernt."
+            else:
+                trash_day = target_root / TRASH_DIR / day
+                dest = safe_dest(trash_day, removal.share_name, removal.path)
+                n = 0
+                while _lstat(dest) is not None:  # gleicher Pfad am selben Tag schon im Papierkorb
+                    n += 1
+                    dest = safe_dest(trash_day, removal.share_name, f"{removal.path}.{n}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(path, dest)
+                message = "Auf dem Host gelöscht, in den Papierkorb verschoben."
+        except (OSError, UnsafePath) as exc:
+            store.add_event(conn, run_id, "warn", "übersprungen", removal.path,
+                            f"Konnte nicht entfernt werden: {getattr(exc, 'strerror', None) or exc}")
+            return
+        forget()
+        _prune_empty_dirs(path.parent, target_root / share_dir_name(removal.share_name))
+        totals["removed_files"] += 1
+        store.add_event(conn, run_id, "info", "entfernt", removal.path, message, removal.state.size)
+
+    def _purge_trash(self, conn, run_id, target_root: Path, settings: DeleteSettings) -> None:
+        removed = purge_trash(target_root / TRASH_DIR, settings.trash_days, store.utc_now())
+        if removed:
+            store.add_event(conn, run_id, "info", "entfernt", None,
+                            f"Papierkorb: {removed} Tag(e) älter als {settings.trash_days} Tage endgültig gelöscht.")
+
+    def preview_changes(self) -> dict:
+        """Was der nächste Sync umbenennen oder entfernen würde, ohne etwas zu verändern."""
+        conn = connect(self.config_dir)
+        try:
+            connection = conn_mod.get_connection(conn)
+            selections = sel_mod.list_selections(conn)
+            if connection is None:
+                return {"error": "Es ist noch kein Host eingetragen (Einstellungen)."}
+            if not selections:
+                return {"error": "Es ist noch kein Ordner ausgewählt (Durchsuchen)."}
+            try:
+                target_root = resolve_target(self.data_dir, get_subdir(conn))
+            except SyncError as exc:
+                return {"error": str(exc)}
+            settings = get_delete_settings(conn)
+            totals = {"skipped_files": 0, "failed_files": 0}
+            try:
+                with HostClient(connection, self._get_transport()) as host:
+                    plan = self._plan(conn, None, host, selections, rules_mod.current_filter(conn), target_root, totals)
+                    supported = host.pending_listing_supported
+            except HostError as exc:
+                return {"error": str(exc)}
+            paused = []
+            for share_id, count in _count_by_share(plan.removals).items():
+                registered = plan.registered.get(share_id, 0)
+                if should_pause(count, registered, settings.pause_pct):
+                    paused.append({"share": next(r.share_name for r in plan.removals if r.share_id == share_id),
+                                   "count": count, "registered": registered})
+            return {
+                "error": None, "supported": supported, "settings": settings, "paused": paused,
+                "moves": sorted((i.share_name, i.source, i.path) for i in plan.moves),
+                "removals": sorted((r.share_name, r.path) for r in plan.removals),
+            }
+        finally:
+            conn.close()
 
     def _decide(self, conn, run_id, share_id, name, entry, target_root, totals) -> Item | None:
         path, size, mtime, digest = entry["path"], entry["size"], entry["mtime_ns"], entry.get("hash")
         try:
             dest = safe_dest(target_root, name, path)
         except UnsafePath as exc:
-            store.add_event(conn, run_id, "error", "fehler", path, f"Übersprungen: {exc}")
+            self._note(conn, run_id, "error", "fehler", path, f"Übersprungen: {exc}")
             totals["failed_files"] += 1
             return None
         local = store.get_local(conn, share_id, path)

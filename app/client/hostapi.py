@@ -21,6 +21,7 @@ class HostClient:
     def __init__(self, connection: Connection, transport: httpx.BaseTransport | None = None) -> None:
         self._proxy = connection.proxy
         self._url = connection.url
+        self.pending_listing_supported = True  # kann der Host „noch nicht fertige Dateien“ mitliefern? (iter_files)
         self._http = make_client(
             connection.url,
             connection.proxy,
@@ -90,15 +91,24 @@ class HostClient:
             not_found="Diesen Ordner gibt es beim Host nicht (mehr) oder du darfst ihn nicht sehen.",
         )
 
-    def iter_files(self, share_id: int, page: int = PAGE) -> Iterator[dict]:
-        """Alle fertigen Dateien einer Freigabe, seitenweise vom Host geholt."""
+    def iter_files(self, share_id: int, page: int = PAGE, include_pending: bool = False) -> Iterator[dict]:
+        """Alle fertigen Dateien einer Freigabe, seitenweise vom Host geholt.
+
+        Mit `include_pending` kommen auch Dateien, die noch nicht fertig sind (`ready: false`). Ein Host, der das
+        noch nicht kann, liefert nur die fertigen. Ob er es konnte, steht danach in `pending_listing_supported`."""
         after = 0
+        self.pending_listing_supported = True
         while True:
+            params = {"share": share_id, "after": after, "limit": page}
+            if include_pending:
+                params["all"] = 1
             data = self._get(
                 "/api/manifest",
-                {"share": share_id, "after": after, "limit": page},
+                params,
                 not_found="Diese Freigabe gibt es beim Host nicht (mehr) oder du darfst sie nicht sehen.",
             )
+            if include_pending and data.get("all") is not True:
+                self.pending_listing_supported = False
             yield from data.get("files", [])
             after = data.get("next")
             if after is None:

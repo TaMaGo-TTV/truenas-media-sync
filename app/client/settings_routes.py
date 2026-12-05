@@ -32,6 +32,8 @@ def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **ex
         "subdir": sync_mod.get_subdir(db),
         "target": engine.target_info(db),
         "speed": _last_speedtest(db),
+        "delete": sync_mod.get_delete_settings(db),
+        "delete_modes": sync_mod.DELETE_MODES,
     }
     context.update(extra)
     return render(request, "client/settings.html", status_code=status_code, **context)
@@ -114,6 +116,32 @@ def speedtest(request: Request, db: sqlite3.Connection = Depends(get_db)):
     db.commit()
     flash(request, "Geschwindigkeitstest fertig.")
     return RedirectResponse("/settings#speedtest", status_code=303)
+
+
+@router.post("/settings/deletions")
+def save_deletions(
+    request: Request,
+    mode: str = Form("behalten"),
+    trash_days: str = Form(""),
+    pause_pct: str = Form(""),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    try:
+        settings = sync_mod.save_delete_settings(db, mode, trash_days, pause_pct)
+    except sync_mod.SyncError as exc:
+        return _page(request, db, 400, error=str(exc))
+    flash(request, "Gespeichert: " + dict(sync_mod.DELETE_MODES)[settings.mode] + ".")
+    return RedirectResponse("/settings#geloescht", status_code=303)
+
+
+@router.get("/settings/deletions/preview")
+def deletions_preview(request: Request):
+    """Zeigt, was der nächste Sync umbenennen oder entfernen würde. Verändert nichts."""
+    engine = request.app.state.sync_engine
+    if engine.status().running:
+        flash(request, "Es läuft gerade ein Sync. Die Vorschau gibt es danach.", "error")
+        return RedirectResponse("/settings#geloescht", status_code=303)
+    return render(request, "client/deletions_preview.html", result=engine.preview_changes(), limit=100)
 
 
 @router.post("/settings/connection/delete")

@@ -18,7 +18,8 @@ router = APIRouter(tags=["client"], dependencies=[Depends(require_login)], inclu
 
 KIND_LABELS = {
     "geladen": "Geladen", "übernommen": "Übernommen", "konflikt": "Konflikt",
-    "übersprungen": "Übersprungen", "fehler": "Fehler",
+    "übersprungen": "Übersprungen", "fehler": "Fehler", "umbenannt": "Umbenannt", "entfernt": "Entfernt",
+    "pausiert": "Pausiert", "hinweis": "Hinweis",
 }
 VIEWS = [("alle", "Alles"), ("probleme", "Probleme"), ("geladen", "Geladen")]
 
@@ -35,13 +36,13 @@ def sync_context(request: Request, db: sqlite3.Connection) -> dict:
 
 
 @router.post("/sync/start")
-def sync_start(request: Request, db: sqlite3.Connection = Depends(get_db)):
+def sync_start(request: Request, confirm_deletions: str = Form(""), db: sqlite3.Connection = Depends(get_db)):
     if conn_mod.get_connection(db) is None:
         flash(request, "Es ist noch kein Host eingetragen. Das geht unter „Einstellungen“.", "error")
     elif not sel_mod.list_selections(db):
         flash(request, "Es ist noch kein Ordner ausgewählt. Das geht unter „Durchsuchen“.", "error")
-    elif request.app.state.sync_engine.start("manuell"):
-        flash(request, "Sync gestartet.")
+    elif request.app.state.sync_engine.start("manuell", confirm_deletions=confirm_deletions == "1"):
+        flash(request, "Sync gestartet, gelöschte Dateien werden entfernt." if confirm_deletions == "1" else "Sync gestartet.")
     else:
         flash(request, "Es läuft bereits ein Sync.", "error")
     return RedirectResponse("/", status_code=303)
