@@ -78,6 +78,18 @@
   </form>
 </div>
 
+<h2>Sperre für 18+ und Ecchi</h2>
+<form method="post" action="/clients/{{ client.id }}/blocks" class="card">
+  <label class="check"><input type="checkbox" name="adult" value="1" {% if client.block_adult %}checked{% endif %}> 18+-Titel für diesen Client sperren</label>
+  <div class="muted">Zurzeit betroffen: {{ affected[0]|number }} Titel{% if affected[1] %} (z. B. {{ affected[1]|join(", ") }}){% endif %}</div>
+  <label class="check"><input type="checkbox" name="ecchi" value="1" {% if client.block_ecchi %}checked{% endif %}> Ecchi-Titel für diesen Client sperren</label>
+  <div class="muted">Zurzeit betroffen: {{ affected_ecchi[0]|number }} Titel{% if affected_ecchi[1] %} (z. B. {{ affected_ecchi[1]|join(", ") }}){% endif %}</div>
+  <button class="btn btn-primary btn-wide" type="submit">Speichern</button>
+  <p class="muted">Gesperrte Titel sind für diesen Client unsichtbar und nicht ladbar, auch nicht mit einem eigenen Programm. Gesperrt wird nur, was der Host
+    als 18+ oder Ecchi erkannt hat (Einstellungen → Metadaten); Titel ohne Treffer sind nicht betroffen. Hat der Client solche Titel schon geladen,
+    behandelt er sie wie auf dem Host gelöscht: Im Löschmodus „Behalten“ bleiben die Dateien liegen, bei „Papierkorb“ oder „Sofort löschen“ werden sie entfernt.</p>
+</form>
+
 <h2>Freigaben</h2>
 <form method="post" action="/clients/{{ client.id }}/shares">
   {% include "host/_share_checks.html" %}

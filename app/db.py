@@ -282,6 +282,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # Host: wann eine Datei zum ersten Mal gesehen wurde (UTC). NULL = schon vor dem Update oder beim ersten Scan der
     # Freigabe da, gilt also nicht als „neu“.
     _add_column(conn, "files", "added_at", "TEXT")
+    # Host: Titel mit 18+/Ecchi vor diesem Client verbergen (Sperre, nicht nur Ansicht)
+    _add_column(conn, "clients", "block_adult", "INTEGER NOT NULL DEFAULT 0")
+    _add_column(conn, "clients", "block_ecchi", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_files_added ON files (added_at) WHERE added_at IS NOT NULL")
     conn.commit()
 

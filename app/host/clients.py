@@ -37,10 +37,18 @@ class Client:
     last_ip: str | None = None
     blocked_ip: str | None = None
     blocked_at: str | None = None
+    block_adult: bool = False  # 18+-Titel sind für diesen Client unsichtbar und nicht ladbar
+    block_ecchi: bool = False
 
     @property
     def active(self) -> bool:
         return self.revoked_at is None
+
+
+def set_blocks(conn: sqlite3.Connection, client_id: int, adult: bool, ecchi: bool) -> bool:
+    cur = conn.execute("UPDATE clients SET block_adult = ?, block_ecchi = ? WHERE id = ?", (int(adult), int(ecchi), client_id))
+    conn.commit()
+    return cur.rowcount > 0
 
 
 def new_token() -> str:
@@ -70,6 +78,8 @@ def _from_row(row: sqlite3.Row) -> Client:
         last_ip=row["last_ip"],
         blocked_ip=row["blocked_ip"],
         blocked_at=row["blocked_at"],
+        block_adult=bool(row["block_adult"]),
+        block_ecchi=bool(row["block_ecchi"]),
     )
 
 

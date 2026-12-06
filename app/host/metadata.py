@@ -560,3 +560,41 @@ class MetadataWorker:
                 return cand.title or cand.original
         finally:
             conn.close()
+
+
+# --- Sperre je Client (18+ / Ecchi) -------------------------------------------------------------
+
+def blocked_folders(conn: sqlite3.Connection, share_id: int, adult: bool, ecchi: bool) -> list[str]:
+    """Titel-Ordner einer Freigabe, die für einen Client mit diesen Sperren unsichtbar sind. Nur Titel, bei denen der
+    Host 18+/Ecchi erkannt hat (nicht zugeordnete Titel kann niemand einordnen)."""
+    if not (adult or ecchi):
+        return []
+    conditions = []
+    if adult:
+        conditions.append("adult = 1")
+    if ecchi:
+        conditions.append("ecchi = 1")
+    rows = conn.execute(
+        f"SELECT folder FROM media_titles WHERE share_id = ? AND status = 'ok' AND ({' OR '.join(conditions)})", (share_id,)
+    ).fetchall()
+    return [r["folder"] for r in rows]
+
+
+def block_sql(folders: list[str], alias: str = "f") -> tuple[str, list]:
+    """SQL-Zusatz (beginnt mit AND) für Abfragen auf `files`: lässt alles unterhalb der gesperrten Titel-Ordner weg.
+    Dateien direkt in der Freigabe (ohne Ordner) sind nie gesperrt."""
+    if not folders:
+        return "", []
+    return (
+        f" AND NOT (instr({alias}.path, '/') > 0 AND substr({alias}.path, 1, instr({alias}.path, '/') - 1) "
+        "IN (SELECT value FROM json_each(?)))",
+        [json.dumps(folders)],
+    )
+
+
+def affected_titles(conn: sqlite3.Connection, share_ids: list[int], adult: bool, ecchi: bool, limit: int = 12) -> tuple[int, list[str]]:
+    """Wie viele Titel (und welche, die ersten) sind für einen Client mit diesen Sperren verborgen?"""
+    names: list[str] = []
+    for share_id in share_ids:
+        names += blocked_folders(conn, share_id, adult, ecchi)
+    return len(names), sorted(names, key=str.casefold)[:limit]

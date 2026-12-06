@@ -88,7 +88,7 @@ daneben der Knopf **Zu Client**.
 3. **Speichern und testen**. Es müssen alle Stufen grün sein: „Verbunden als Testclient“, „1 Freigabe sichtbar“.
 
 ## Schritt 7: Ordner wählen und synchronisieren
-1. **Durchsuchen**: Freigabe `Test` öffnen und den Ordner (oder die Freigabe selbst) anhaken.
+1. **Bibliothek**: den Titel mit „Synchronisieren“ anhaken (oder aufs Bild tippen für Staffeln und einzelne Folgen).
 2. **Dashboard → Jetzt synchronisieren** (der erste Sync ist immer manuell).
 3. Die Dateien landen in `/mnt/DockerApps/docker/data/media-sync-test/ziel/Test/…`. Nachsehen:
    ```
@@ -110,6 +110,30 @@ abgewiesen: 127.0.0.1“ mit dem Knopf **Diese Adresse erlauben**. Klicke ihn, d
 
 **Token:** **Clients → Testclient → Token widerrufen**. Der Client meldet, dass der Token abgelehnt wird. **Neuen Token
 erzeugen** und beim Client eintragen.
+
+## Metadaten, „Neu“ und Sperre testen (ab Version 0.0.30)
+Dafür brauchst du **keinen echten Client**: Der Test-Container ist Host und Client zugleich. Vorher beim Stack **Pull & Redeploy**.
+
+**Metadaten (nur Host):**
+1. Oben **Host** wählen → **Einstellungen → Metadaten**.
+2. Bei der Freigabe `Test` die Quelle **AniList (Anime)** wählen → **Speichern** → **Jetzt abgleichen**.
+3. Ein paar Sekunden warten, Seite mit F5 neu laden. Es steht zum Beispiel „1 gefunden“. Titel ohne Treffer stehen unter „Titel prüfen“.
+4. Zu **Client** wechseln → **Bibliothek**: Poster, Name und die Marken „18+“ / „Ecchi“ müssen erscheinen. Tippe aufs Bild für die Info-Seite.
+
+**Neu:**
+1. Zu **Host** wechseln und **Dashboard → Jetzt scannen**. Das ist die Ausgangslage (noch nichts ist „neu“).
+2. Kopiere eine kleine Datei in den Quellordner (TrueNAS-Shell, Pfade anpassen):
+   ```
+   sudo cp /pfad/zu/einer/kleinen/datei.mkv "/mnt/UpscaledAnime14TB/Animes/HIER-EINEN-KLEINEN-ORDNER/Neutest.mkv"
+   ```
+   Der Stack liest den Ordner nur lesend, du legst die Datei von außen an.
+3. Dashboard → **Jetzt scannen**, danach etwa 2 Minuten warten (Dateien gelten erst dann als fertig) und nochmal scannen.
+4. Zu **Client** → **Neu**: Die neue Datei muss unter „Heute“ stehen.
+
+**Sperre:**
+1. Zu **Host** → **Clients → Testclient** → bei „Sperre für 18+ und Ecchi“ ein Häkchen setzen → **Speichern**. Darunter steht, wie viele Titel betroffen sind.
+2. Zu **Client** → **Bibliothek**: Der gesperrte Titel muss verschwunden sein, auch bei „Alle“. Häkchen wieder entfernen: Er ist zurück.
+   (Gesperrt wird nur, was der Host als 18+ oder Ecchi erkannt hat. Hast du keinen solchen Titel im kleinen Testordner, siehst du keinen Unterschied. Die Zahl „Zurzeit betroffen“ sagt dir, ob es einen gibt.)
 
 ## Aufräumen
 1. In Dockhand den Stack `media-sync-test` löschen.

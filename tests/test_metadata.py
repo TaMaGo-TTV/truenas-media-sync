@@ -118,7 +118,7 @@ def host(make_client, data_dir: Path, svc):
     worker = admin.app.state.metadata
     worker.pause = 0
     db = lambda: connect(admin.app.state.settings.config_dir)  # noqa: E731
-    return type("H", (), dict(admin=admin, api=api, ids=ids, worker=worker, db=db, svc=svc, cfg=admin.app.state.settings.config_dir))
+    return type("H", (), dict(admin=admin, api=api, ids=ids, worker=worker, db=db, svc=svc, cfg=admin.app.state.settings.config_dir, data=data_dir, scan=admin.app.state.indexer.run_once))
 
 
 def enable(host, share="Animes", source="anilist"):
@@ -484,7 +484,6 @@ def test_client_rolle_hat_die_schnittstelle_nicht(make_client):
 
 
 def test_namen_werden_escaped(host):
-    p = host.data_dir if hasattr(host, "data_dir") else None
     conn = host.db()
     md.save(conn, host.ids["Animes"], "<b>x", None, None, status="none")
     assert "<b>x" not in host.admin.get("/settings").text
