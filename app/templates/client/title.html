@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_poster.html" import poster %}
+{% block title %}{{ (meta.title if meta else folder) if folder is defined else "Titel" }}{% endblock %}
+{% block content %}
+{% if no_host %}
+<div class="card"><p>Es ist noch kein Host eingetragen.</p><a class="btn btn-primary btn-wide" href="/settings">Host einrichten</a></div>
+{% elif error %}
+<div class="notice notice-error" role="alert">{{ error }}</div>
+<div class="actions"><a class="btn" href="{{ back }}">Noch einmal versuchen</a><a class="btn" href="/library">Zur Bibliothek</a></div>
+{% else %}
+<nav class="crumbs" aria-label="Pfad"><a href="/library">Bibliothek</a><span>/</span><strong>{{ meta.title if meta else folder }}</strong></nav>
+
+<div class="card titlehead">
+  <div class="titleposter">{{ poster(share, folder, meta.title if meta else folder, meta and meta.poster, meta and meta.adult, meta and meta.ecchi) }}</div>
+  <div class="titleinfo">
+    <h1>{{ meta.title if meta else folder }}</h1>
+    {% if meta and meta.original_title and meta.original_title != meta.title %}<div class="muted">{{ meta.original_title }}</div>{% endif %}
+    <div class="muted">
+      {% if meta %}{{ "Film" if meta.kind == "film" else "Serie" }}{% if meta.year %} · {{ meta.year }}{% endif %}{% if meta.rating %} · {{ meta.rating }}{% endif %}{% else %}Ordner „{{ folder }}“ · keine Angaben vom Host{% endif %}
+    </div>
+    {% if meta and meta.genres %}<div class="chips">{% for g in meta.genres %}<span class="chip static">{{ g }}</span>{% endfor %}</div>{% endif %}
+    {% if meta and meta.overview %}<p class="overview">{{ meta.overview }}</p>{% endif %}
+    <form method="post" action="/browse/toggle">
+      <input type="hidden" name="share_id" value="{{ share }}"><input type="hidden" name="share_name" value="{{ share_name }}">
+      <input type="hidden" name="path" value="{{ path }}"><input type="hidden" name="back" value="{{ back }}">
+      {% if state == "selected" %}<button class="sy on" type="submit">✓ Wird synchronisiert (tippen zum Abwählen)</button>
+      {% elif state == "inherited" %}<button class="sy on" type="submit">✓ Über die Freigabe gewählt</button>
+      {% elif state == "partial" %}<button class="sy part" type="submit">Teilweise gewählt – ganzen Titel wählen</button>
+      {% else %}<button class="sy" type="submit">Ganzen Titel synchronisieren</button>{% endif %}
+    </form>
+  </div>
+</div>
+
+{% if dirs %}
+<h2>Staffeln und Ordner</h2>
+<div class="card list">
+  {% for d in dirs %}
+  <div class="row tree">
+    <form method="post" action="/browse/toggle" class="cbox-form">
+      <input type="hidden" name="share_id" value="{{ share }}"><input type="hidden" name="share_name" value="{{ share_name }}">
+      <input type="hidden" name="path" value="{{ d.path }}"><input type="hidden" name="back" value="{{ back }}">
+      <button type="submit" class="cbox cbox-{{ d.state }}" aria-label="{{ d.name }}: {% if d.state == 'selected' %}ausgewählt, tippen zum Abwählen{% elif d.state == 'inherited' %}über den ganzen Titel ausgewählt{% else %}tippen zum Auswählen{% endif %}"></button>
+    </form>
+    <a class="tree-link" href="{{ d.url }}"><span>{{ d.name }}</span>
+      <small class="muted">{{ d.files|dateien }} · {{ d.bytes|filesize }}{% if d.state == "selected" %} · <b class="state-ok">ausgewählt</b>{% elif d.state == "inherited" %} · <b class="state-ok">über den Titel</b>{% elif d.state == "partial" %} · <b class="state-part">enthält Auswahl</b>{% endif %}</small></a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if files %}<p class="muted">Direkt im Titel liegen außerdem {{ files_total|dateien }} ({{ files_bytes|filesize }}).</p>{% endif %}
+<div class="actions"><a class="btn" href="{{ browse }}">Alle Ordner und Dateien ansehen</a><a class="btn btn-ghost" href="/library">Zurück zur Bibliothek</a></div>
+{% endif %}
+{% endblock %}

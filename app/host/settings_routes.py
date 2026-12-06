@@ -10,6 +10,7 @@ from app.db import get_db
 from app.notify_routes import page_context as notify_context
 from app.host import adaptive as ad
 from app.host import bandwidth as bw
+from app.host.metadata_routes import page_context as meta_context
 from app.web import flash, render
 
 router = APIRouter(tags=["settings"], dependencies=[Depends(require_login)], include_in_schema=False)
@@ -30,6 +31,7 @@ def _page(request: Request, db: sqlite3.Connection, status_code: int = 200, **ex
         "form": {"days": set(range(7)), "start": "22:00", "end": "06:00", "limit": ""},
         "bw": bw,
         "notify": notify_context(request, db),
+        "meta": meta_context(request, db),
         "adaptive": adaptive,
         "monitor": request.app.state.monitor.snapshot(),
         "adaptive_form": {

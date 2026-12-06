@@ -271,8 +271,26 @@ label.check input { width: 22px; height: 22px; flex: none; margin: 0; accent-col
 
 /* Neu */
 .newrow { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1rem; padding: .9rem 1rem; margin-bottom: .75rem; }
-.newposter { width: 52px; aspect-ratio: 2 / 3; padding: 0; border-radius: 10px; flex: none; }
+.newposter { width: 52px; flex: none; }
+.newposter .pst { padding: 0; border-radius: 10px; }
+.newposter .pst .tags { display: none; }
 .newinfo { flex: 1 1 200px; min-width: 0; }
 .newinfo .muted { overflow: hidden; text-overflow: ellipsis; }
 .newact { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; flex: 1 1 280px; justify-content: flex-end; margin: 0; }
 .newact select { width: auto; margin: 0; min-width: 160px; }
+
+/* Poster mit Bild und Tags */
+.pstlink { display: block; text-decoration: none; }
+.pst img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pst .pname { position: relative; }
+.pst .tags { position: absolute; top: .5rem; left: .5rem; display: flex; gap: .3rem; flex-wrap: wrap; z-index: 1; }
+.tag { display: inline-flex; align-items: center; min-height: 22px; padding: 0 .5rem; border-radius: 99px; font-size: .75rem; font-weight: 800; color: #fff; text-shadow: none; }
+.tag-18 { background: #b91c1c; } .tag-ec { background: #6d28d9; }
+.chips form { margin: 0; }
+button.chip { cursor: pointer; font: inherit; font-weight: 650; }
+.chip.static { min-height: 30px; font-size: .85rem; }
+.titlehead { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+.titleposter { width: 160px; flex: none; }
+.titleinfo { flex: 1 1 280px; min-width: 0; }
+.titleinfo h1 { margin-bottom: .25rem; }
+.overview { white-space: pre-line; max-width: 70ch; }

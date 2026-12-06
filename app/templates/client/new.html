@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_poster.html" import poster %}
 {% block title %}Neu{% endblock %}
 {% block content %}
 <h1>Neu auf dem Host</h1>
@@ -21,9 +22,9 @@
 <h2>{{ g.label }}</h2>
 {% for e in g["items"] %}
 <div class="card newrow">
-  <div class="pst {{ e.title|poster }} newposter" aria-hidden="true"></div>
+  <div class="newposter" aria-hidden="true">{{ poster(e.share_id, e.key, e.name, e.meta and e.meta.poster, e.meta and e.meta.adult, e.meta and e.meta.ecchi) }}</div>
   <div class="newinfo">
-    <strong>{{ e.title }}</strong>
+    <strong>{{ e.name }}</strong>{% if e.meta and e.meta.adult %} <span class="tag tag-18">18+</span>{% endif %}{% if e.meta and e.meta.ecchi %} <span class="tag tag-ec">Ecchi</span>{% endif %}
     <div class="muted">{{ e.sub }} · {{ e.bytes|filesize }}{% if e.seasons|length == 1 %} · {{ e.seasons[0].split("/")[-1] }}{% endif %}</div>
   </div>
   {% if e.status in undoable %}

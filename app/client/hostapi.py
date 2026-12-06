@@ -91,6 +91,22 @@ class HostClient:
             not_found="Dein Host ist noch zu alt für „Neu“. Bitte den Host auf die aktuelle Version bringen.",
         )
 
+    def meta(self, share_id: int) -> dict:
+        return self._get("/api/meta", {"share": share_id}, not_found="Keine Angaben (ältere Version des Hosts oder Freigabe nicht erlaubt).")
+
+    def poster(self, share_id: int, title: str) -> tuple[bytes, str] | None:
+        """Das Poster eines Titels (Bytes, Bildtyp) oder None. Der Host wird nicht blind geglaubt: nur kleine echte Bilder."""
+        from app.host.metadata import MAX_POSTER, image_type
+
+        try:
+            response = self._http.get("/api/poster", params={"share": share_id, "title": title})
+        except httpx.HTTPError:
+            return None
+        if response.status_code != 200 or len(response.content) > MAX_POSTER:
+            return None
+        kind = image_type(response.content)
+        return (response.content, kind) if kind else None
+
     def tree(self, share_id: int, path: str = "") -> dict:
         return self._get(
             "/api/tree",

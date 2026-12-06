@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_poster.html" import poster %}
 {% block title %}Bibliothek{% endblock %}
 {% block content %}
 <h1>Bibliothek</h1>
@@ -12,7 +13,7 @@
 <div class="notice notice-error" role="alert">{{ error }}</div>
 <div class="actions"><a class="btn" href="{{ here }}">Noch einmal versuchen</a><a class="btn" href="/settings">Einstellungen</a></div>
 {% else %}
-<p class="muted">Alles, was der Host freigibt. Tippe bei einem Titel auf „Synchronisieren“, oder auf das Bild, um die Dateien zu sehen.</p>
+<p class="muted">Alles, was der Host freigibt. Tippe bei einem Titel auf „Synchronisieren“, oder auf das Bild für Info und Staffeln.</p>
 
 <form method="get" action="/library" class="libbar" role="search">
   <input type="text" name="q" value="{{ q }}" placeholder="Titel suchen" aria-label="Titel suchen" class="libsearch">
@@ -28,11 +29,18 @@
   {% endfor %}{% endif %}
 </nav>
 
+{% if has_meta %}
+<div class="chips" role="group" aria-label="Ausblenden">
+  <form method="post" action="/library/hide"><input type="hidden" name="which" value="adult"><input type="hidden" name="back" value="{{ here }}"><button class="chip{% if hide.adult %} active{% endif %}" type="submit" aria-pressed="{{ 'true' if hide.adult else 'false' }}">18+ ausblenden</button></form>
+  <form method="post" action="/library/hide"><input type="hidden" name="which" value="ecchi"><input type="hidden" name="back" value="{{ here }}"><button class="chip{% if hide.ecchi %} active{% endif %}" type="submit" aria-pressed="{{ 'true' if hide.ecchi else 'false' }}">Ecchi ausblenden</button></form>
+</div>
+{% endif %}
+
 {% if titles %}
 <div class="pk">
   {% for t in titles %}
   <div class="pc">
-    <a href="{{ t.url }}" class="pst {{ t.poster }}" aria-label="Dateien von {{ t.name }} ansehen"><span>{{ t.name }}</span></a>
+    <a href="{{ t.info }}" class="pstlink" aria-label="Info zu {{ t.name }}">{{ poster(t.share_id, t.folder, t.name, t.has_poster, t.adult, t.ecchi) }}</a>
     <div class="nm" title="{{ t.name }}">{{ t.name }}</div>
     <div class="mt">{{ t.files|dateien }} · {{ t.bytes|filesize }}{% if shares|length > 1 %} · {{ t.share_name }}{% endif %}</div>
     <form method="post" action="/browse/toggle">
@@ -54,7 +62,7 @@
 <div class="card"><p class="muted">Der Host hat noch nichts freigegeben oder gescannt.</p></div>
 {% endif %}
 
-<p class="muted">Ordner in einer Freigabe sind die Titel. Zum Auswählen einzelner Staffeln oder Ordner tippe auf das Bild.
+<p class="muted">Ordner in einer Freigabe sind die Titel. Zum Auswählen einzelner Staffeln oder Folgen tippe auf das Bild.
   <a href="/browse">Alle Freigaben als Ordnerliste</a> · <a href="/rules">Filter (Dateitypen, Größe, Muster)</a></p>
 
 <div class="cta-bar">

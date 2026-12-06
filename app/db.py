@@ -201,6 +201,31 @@ CREATE TABLE IF NOT EXISTS files (
 );
 CREATE INDEX IF NOT EXISTS idx_files_unhashed ON files (id) WHERE hash IS NULL;
 
+-- Host: Angaben zu Titeln (oberster Ordner einer Freigabe) von AniList oder TMDB. manual = von Hand gesetzt, wird nie
+-- automatisch überschrieben. status: ok (gefunden), none (nichts passendes), error (Dienst nicht erreichbar o. Ä.).
+CREATE TABLE IF NOT EXISTS media_titles (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    share_id       INTEGER NOT NULL REFERENCES shares(id) ON DELETE CASCADE,
+    folder         TEXT NOT NULL,
+    status         TEXT NOT NULL,
+    manual         INTEGER NOT NULL DEFAULT 0,
+    source         TEXT,
+    source_id      TEXT,
+    kind           TEXT,
+    title          TEXT,
+    original_title TEXT,
+    year           INTEGER,
+    overview       TEXT,
+    genres         TEXT,
+    rating         TEXT,
+    adult          INTEGER NOT NULL DEFAULT 0,
+    ecchi          INTEGER NOT NULL DEFAULT 0,
+    poster         TEXT,
+    error          TEXT,
+    checked_at     TEXT NOT NULL,
+    UNIQUE (share_id, folder)
+);
+
 CREATE TABLE IF NOT EXISTS scan_runs (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     started_at    TEXT NOT NULL,

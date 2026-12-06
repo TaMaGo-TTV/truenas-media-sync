@@ -1,0 +1,59 @@
+<h2>Metadaten (Poster, Beschreibung, Altersfreigabe)</h2>
+<p class="muted">Der Host holt zu jedem Titel (oberster Ordner einer Freigabe) Poster, Beschreibung, Genres und die Kennzeichen
+  „18+“ und „Ecchi“. Die Clients bekommen alles vom Host und brauchen keinen eigenen Schlüssel.</p>
+
+<h3>Quelle je Freigabe</h3>
+{% for s in meta.shares %}
+<form method="post" action="/settings/metadata/source" class="card">
+  <input type="hidden" name="share_id" value="{{ s.id }}">
+  <label for="src{{ s.id }}">{{ s.name }}</label>
+  <select id="src{{ s.id }}" name="source">
+    {% for value, label in meta.source_labels.items() %}<option value="{{ value }}" {% if value == s.source %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <div class="muted">{{ s.folders|number }} Titel · {{ s.ok|number }} gefunden{% if s.none %} · {{ s.none|number }} nichts passendes{% endif %}{% if s.error %} · <span class="state-bad">{{ s.error|number }} Fehler</span>{% endif %}</div>
+  <button class="btn btn-wide" type="submit">Speichern</button>
+</form>
+{% else %}
+<div class="card"><p class="muted">Lege zuerst eine Freigabe an.</p></div>
+{% endfor %}
+<p class="muted">AniList passt für Anime und braucht keinen Schlüssel. TMDB passt für Filme und Serien und braucht einen kostenlosen Schlüssel.</p>
+
+<h3>TMDB-Schlüssel</h3>
+<form method="post" action="/settings/metadata/key" class="card">
+  {% if meta.has_key %}<div class="value"><span class="dot dot-ok"></span> gespeichert (endet auf …{{ meta.key_hint }})</div>{% endif %}
+  <label for="tmdbkey">{% if meta.has_key %}Neuen Schlüssel eintragen (leer lassen und speichern = entfernen){% else %}Schlüssel (API-Schlüssel oder „API Read Access Token“){% endif %}</label>
+  <input id="tmdbkey" name="key" type="password" autocomplete="off" placeholder="{% if meta.has_key %}…{{ meta.key_hint }}{% else %}z. B. 1a2b3c…{% endif %}">
+  <button class="btn btn-wide" type="submit">Speichern</button>
+  <p class="muted">Kostenlos auf themoviedb.org: Konto anlegen, dann Einstellungen → API → „Developer“ wählen und das Formular ausfüllen (Typ „Personal“, nicht kommerziell).</p>
+</form>
+
+<h3>Abgleich</h3>
+<div class="card">
+  {% if meta.status.running %}<div class="value"><span class="dot dot-run"></span> läuft: {{ meta.status.done|number }} von {{ meta.status.total|number }}</div>
+  <div class="muted path">{{ meta.status.current }}</div>
+  {% elif meta.status.message %}<div class="value"><span class="dot dot-ok"></span> zuletzt: {{ meta.status.message }}</div>
+  {% else %}<div class="muted">Der Host gleicht automatisch ab (alle 10 Minuten wird geprüft, ob es Neues gibt).</div>{% endif %}
+  <form method="post" action="/settings/metadata/run"><button class="btn btn-primary btn-wide" type="submit" {% if meta.status.running %}disabled{% endif %}>Jetzt abgleichen</button></form>
+</div>
+
+{% if meta.review %}
+<h3>Titel prüfen</h3>
+<p class="muted">Hier stehen Titel ohne Treffer, mit Fehler oder von Hand gesetzt. Gib einen Suchbegriff ein oder eine ID
+  (AniList: Zahl, zum Beispiel <code>101921</code>; TMDB: <code>tv/1399</code> oder <code>movie/603</code>).</p>
+{% for r in meta.review %}
+<form method="post" action="/settings/metadata/fix" class="card">
+  <input type="hidden" name="share_id" value="{{ r.share_id }}"><input type="hidden" name="folder" value="{{ r.folder }}">
+  <div class="value">{{ r.folder }} <small class="muted">({{ r.share_name }})</small></div>
+  <div class="muted">
+    {% if r.manual %}von Hand: {{ r.title }}{% elif r.status == "none" %}Kein passender Treffer.{% else %}Fehler: {{ r.error }}{% endif %}
+  </div>
+  <label for="fx{{ loop.index }}">Suchbegriff oder ID</label>
+  <input id="fx{{ loop.index }}" name="text" type="text" maxlength="200">
+  <select name="source" aria-label="Quelle">
+    <option value="anilist" {% if r.source != "tmdb" %}selected{% endif %}>AniList</option>
+    <option value="tmdb" {% if r.source == "tmdb" %}selected{% endif %}>TMDB</option>
+  </select>
+  <button class="btn btn-wide" type="submit">Zuordnen</button>
+</form>
+{% endfor %}
+{% endif %}
