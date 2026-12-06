@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from app.auth import require_login
 from app.db import get_db
 from app.host import clients as clients_mod
+from app.host import metadata as meta_mod
 from app.host import locations as locations_mod
 from app.host import shares as shares_mod
 from app.host.clients import ClientError
@@ -81,6 +82,8 @@ def client_detail(request: Request, client_id: int, db: sqlite3.Connection = Dep
         selected=clients_mod.assigned_share_ids(db, client_id),
         locations=clients_mod.list_locations(db, client_id),
         blocked_offer=_blocked_offer(db, client),
+        affected=meta_mod.affected_titles(db, sorted(clients_mod.assigned_share_ids(db, client_id)), True, False),
+        affected_ecchi=meta_mod.affected_titles(db, sorted(clients_mod.assigned_share_ids(db, client_id)), False, True),
     )
 
 
@@ -95,6 +98,23 @@ def _blocked_offer(db: sqlite3.Connection, client) -> str | None:
     if "/" in entry or clients_mod.location_allowed(db, client.id, entry):
         return None
     return entry
+
+
+@router.post("/clients/{client_id}/blocks")
+def client_set_blocks(
+    request: Request,
+    client_id: int,
+    adult: str = Form(""),
+    ecchi: str = Form(""),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    if clients_mod.get_client(db, client_id) is None:
+        return _missing(request)
+    clients_mod.set_blocks(db, client_id, adult == "1", ecchi == "1")
+    flash(request, "Gespeichert: " + (
+        "18+ und Ecchi gesperrt." if adult == "1" and ecchi == "1" else "18+ gesperrt." if adult == "1"
+        else "Ecchi gesperrt." if ecchi == "1" else "Keine Sperre."))
+    return RedirectResponse(f"/clients/{client_id}", status_code=303)
 
 
 @router.post("/clients/{client_id}/locations")

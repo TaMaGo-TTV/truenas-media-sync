@@ -99,6 +99,15 @@ def me(client: Client = Depends(current_client), db: sqlite3.Connection = Depend
     }
 
 
+def _blocked(db: sqlite3.Connection, client: Client, share_id: int) -> list[str]:
+    """Titel-Ordner, die dieser Client nicht sehen darf (Sperre „18+“ / „Ecchi“ in den Client-Einstellungen)."""
+    return meta_mod.blocked_folders(db, share_id, client.block_adult, client.block_ecchi)
+
+
+def _first_segment(path: str) -> str | None:
+    return path.split("/", 1)[0] if "/" in path else None
+
+
 def _allowed_share(db: sqlite3.Connection, client: Client, share_id: int) -> Share:
     for share in clients_mod.shares_of(db, client.id):
         if share.id == share_id:
@@ -129,12 +138,13 @@ def manifest(
         _log(db, "liste", netutil.client_ip(request), client.name, status=200, dedupe=True)
         shares = []
         for s in clients_mod.shares_of(db, client.id):
+            block, block_params = meta_mod.block_sql(_blocked(db, client, s.id))
             row = db.execute(
                 "SELECT COUNT(*) AS indexed, "
                 f"COALESCE(SUM(CASE WHEN {ready_sql} THEN 1 ELSE 0 END), 0) AS ready, "
                 f"COALESCE(SUM(CASE WHEN {ready_sql} THEN f.size ELSE 0 END), 0) AS bytes "
-                "FROM files f WHERE f.share_id = ?",
-                [*ready_params, *ready_params, s.id],
+                f"FROM files f WHERE f.share_id = ?{block}",
+                [*ready_params, *ready_params, s.id, *block_params],
             ).fetchone()
             shares.append(
                 {
@@ -154,17 +164,18 @@ def manifest(
 
     chosen = _allowed_share(db, client, share)
     limit = max(1, min(limit, MAX_PAGE))
+    block, block_params = meta_mod.block_sql(_blocked(db, client, chosen.id))
     if include_pending:
         rows = db.execute(
             f"SELECT f.id, f.path, f.size, f.mtime_ns, f.hash, ({ready_sql}) AS ready FROM files f "
-            "WHERE f.share_id = ? AND f.id > ? ORDER BY f.id LIMIT ?",
-            [*ready_params, chosen.id, max(after, 0), limit + 1],
+            f"WHERE f.share_id = ? AND f.id > ?{block} ORDER BY f.id LIMIT ?",
+            [*ready_params, chosen.id, max(after, 0), *block_params, limit + 1],
         ).fetchall()
     else:
         rows = db.execute(
             "SELECT f.id, f.path, f.size, f.mtime_ns, f.hash, 1 AS ready FROM files f "
-            f"WHERE f.share_id = ? AND f.id > ? AND {ready_sql} ORDER BY f.id LIMIT ?",
-            [chosen.id, max(after, 0), *ready_params, limit + 1],
+            f"WHERE f.share_id = ? AND f.id > ? AND {ready_sql}{block} ORDER BY f.id LIMIT ?",
+            [chosen.id, max(after, 0), *ready_params, *block_params, limit + 1],
         ).fetchall()
     more = len(rows) > limit
     rows = rows[:limit]
@@ -204,11 +215,17 @@ def new_files(
     if not allowed:
         return {"days": days, "files": [], "truncated": False}
     marks = ",".join("?" * len(allowed))
+    # Je Freigabe ihre eigene Sperrliste (zusammen als OR von „Freigabe und nicht gesperrt“)
+    parts, part_params = [], []
+    for share_id in allowed:
+        block, block_params = meta_mod.block_sql(_blocked(db, client, share_id))
+        parts.append(f"(f.share_id = ?{block})")
+        part_params += [share_id, *block_params]
     rows = db.execute(
         f"SELECT f.share_id, f.path, f.size, f.added_at FROM files f WHERE f.share_id IN ({marks}) "
-        f"AND f.added_at IS NOT NULL AND f.added_at >= ? AND {ready_sql} "
+        f"AND ({' OR '.join(parts)}) AND f.added_at IS NOT NULL AND f.added_at >= ? AND {ready_sql} "
         "ORDER BY f.added_at DESC, f.id DESC LIMIT ?",
-        [*allowed, cutoff, *ready_params, limit + 1],
+        [*allowed, *part_params, cutoff, *ready_params, limit + 1],
     ).fetchall()
     truncated = len(rows) > limit
     return {
@@ -231,6 +248,7 @@ def meta(
     """Angaben zu den Titeln (oberste Ordner) einer Freigabe: Name, Jahr, Beschreibung, Genres, Altersfreigabe, 18+, Ecchi.
     Nur gefundene Titel; wer keine Angaben hat, fehlt einfach."""
     chosen = _allowed_share(db, client, share)
+    hidden = set(_blocked(db, client, chosen.id))
     rows = db.execute(
         "SELECT folder, kind, title, original_title, year, overview, genres, rating, adult, ecchi, source, source_id, "
         "(poster IS NOT NULL) AS has_poster FROM media_titles WHERE share_id = ? AND status = 'ok' ORDER BY folder COLLATE NOCASE",
@@ -251,7 +269,7 @@ def meta(
              "year": r["year"], "overview": r["overview"], "genres": genres(r["genres"]), "rating": r["rating"],
              "adult": bool(r["adult"]), "ecchi": bool(r["ecchi"]), "source": r["source"], "source_id": r["source_id"],
              "poster": bool(r["has_poster"])}
-            for r in rows
+            for r in rows if r["folder"] not in hidden
         ],
     }
 
@@ -265,6 +283,8 @@ def poster(
     db: sqlite3.Connection = Depends(get_db),
 ):
     chosen = _allowed_share(db, client, share)
+    if title in _blocked(db, client, chosen.id):
+        raise HTTPException(404, "Kein Poster.")
     row = db.execute(
         "SELECT poster FROM media_titles WHERE share_id = ? AND folder = ? AND status = 'ok' AND poster IS NOT NULL",
         (chosen.id, title),
@@ -299,6 +319,8 @@ def download(
         raise HTTPException(400, "Ungültiger Pfad.") from None
     if not rel:
         raise HTTPException(400, "Ungültiger Pfad.")
+    if _first_segment(rel) in _blocked(db, client, chosen.id):
+        raise HTTPException(404, "Datei nicht gefunden oder noch nicht bereit.")  # gleiche Antwort wie „gibt es nicht“
 
     ready_sql, ready_params = ready_filter(indexer.hash_files)
     row = db.execute(
@@ -370,6 +392,10 @@ def tree(
     except ShareError:
         raise HTTPException(400, "Ungültiger Pfad.") from None
     ready_sql, ready_params = ready_filter(request.app.state.indexer.hash_files)
+    blocked = _blocked(db, client, chosen.id)
+    if rel and rel.split("/", 1)[0] in blocked:
+        raise HTTPException(404, "Ordner nicht gefunden.")
+    block, block_params = meta_mod.block_sql(blocked)
 
     # Alle Dateien unterhalb von `rel`: Pfade von „rel/“ bis kurz vor „rel0“ („0“ folgt auf „/“).
     if rel:
@@ -382,9 +408,9 @@ def tree(
         "  SELECT CASE WHEN instr(rest, '/') > 0 THEN substr(rest, 1, instr(rest, '/') - 1) ELSE rest END AS name,"
         "         instr(rest, '/') > 0 AS is_dir, size"
         "  FROM (SELECT substr(f.path, ?) AS rest, f.size AS size FROM files f"
-        f"        WHERE f.share_id = ? {bounds_sql} AND {ready_sql})"
+        f"        WHERE f.share_id = ? {bounds_sql} AND {ready_sql}{block})"
         ") GROUP BY name, is_dir",
-        [start, chosen.id, *bounds, *ready_params],
+        [start, chosen.id, *bounds, *ready_params, *block_params],
     ).fetchall()
     if not rows and rel:
         raise HTTPException(404, "Ordner nicht gefunden.")

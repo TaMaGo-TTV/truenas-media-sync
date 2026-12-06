@@ -361,6 +361,14 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   ≤ 3 MB; ein Host ohne Angaben/älterer Host: Platzhalter statt Poster). Neue Info-Seite `/title?share=&title=`: Poster,
   Name, Jahr, Altersfreigabe, Genres, Beschreibung, ganzen Titel wählen, Staffeln mit Kästchen, Link zu allen Dateien.
   Das 18+ Ausblenden ist nur eine Ansicht des Clients. Eine Sperre am Host je Client folgt in 4c
+- Neugestaltung Phase 4c (0.0.32): fertig. Sperre je Client am Host: Client-Seite → „Sperre für 18+ und Ecchi“ (Spalten
+  `clients.block_adult` / `block_ecchi`). Für einen gesperrten Client sind Titel (oberster Ordner), die der Host als 18+ bzw.
+  Ecchi erkannt hat, unsichtbar UND nicht ladbar: `/api/manifest` (Liste, Zahlen, auch `all=1`), `/api/tree` (Ordner fehlt,
+  darin 404), `/api/file` (404 wie „gibt es nicht“), `/api/new`, `/api/meta`, `/api/poster`. Umsetzung: `blocked_folders()` +
+  `block_sql()` (Namen als Wert über `json_each`, nie in SQL eingesetzt). Titel ohne Treffer und Dateien direkt in der
+  Freigabe sind nie gesperrt. Wirkt sofort und gilt je Client. Achtung: Hat der Client gesperrte Titel schon geladen, sieht er
+  sie als auf dem Host gelöscht (Behalten: bleiben; Papierkorb/Sofort löschen: werden entfernt; der Schutz „mehr als 20 %“
+  greift). Hinweis steht in der Oberfläche
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
