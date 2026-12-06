@@ -1,0 +1,7 @@
+{# Poster-Kachel. t: Titel mit share_id, folder, poster (bool), adult, ecchi, name. Ohne Poster: Farbfläche mit dem Namen. #}
+{% macro poster(share_id, folder, name, has_poster, adult, ecchi, extra="") %}
+<span class="pst {{ folder|poster }} {{ extra }}">
+  {% if has_poster %}<img src="/poster?share={{ share_id }}&amp;title={{ folder|urlencode }}" alt="" loading="lazy" decoding="async">{% else %}<span class="pname">{{ name }}</span>{% endif %}
+  {% if adult or ecchi %}<span class="tags">{% if adult %}<span class="tag tag-18">18+</span>{% endif %}{% if ecchi %}<span class="tag tag-ec">Ecchi</span>{% endif %}</span>{% endif %}
+</span>
+{% endmacro %}

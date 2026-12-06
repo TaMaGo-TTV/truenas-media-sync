@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 
 from app.auth import require_login
 from app.client import connection as conn_mod
+from app.client import meta as meta_mod
 from app.client import news
 from app.client import selection as sel_mod
 from app.client.hostapi import HostClient, HostError
@@ -36,10 +37,16 @@ def _fetch(request: Request, db: sqlite3.Connection, days: int) -> list[news.Ent
     with HostClient(connection, request.app.state.http_transport) as host:
         data = host.new_files(days)
     entries = news.group_new(data.get("files", []))
+    with HostClient(connection, request.app.state.http_transport) as host:
+        metas = meta_mod.load_meta(host, sorted({e.share_id for e in entries}))
+    hide = meta_mod.hidden(db)
+    for e in entries:
+        e.meta = metas.get((e.share_id, e.key))
     selections = sel_mod.list_selections(db)
     for e in entries:
         news.set_status(e, selections)
-    return entries
+    # 18+/Ecchi ausblenden gilt auch hier, aber nur für noch nicht gewählte Titel
+    return [e for e in entries if not (meta_mod.is_hidden(e.meta, hide) and e.status == "none")]
 
 
 @router.get("/new")

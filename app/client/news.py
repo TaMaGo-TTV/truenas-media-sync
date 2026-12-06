@@ -31,6 +31,11 @@ class Entry:
     seasons: list[str] = field(default_factory=list)  # Pfade der Staffel-Ordner mit neuen Dateien
     newest: str = ""
     status: str = "none"  # none, partial, indirect, datei, staffel, serie, film
+    meta: dict | None = None  # Angaben vom Host (Poster, Name, 18+ …), falls vorhanden
+
+    @property
+    def name(self) -> str:
+        return (self.meta or {}).get("title") or self.title
 
     @property
     def bytes(self) -> int:

@@ -19,7 +19,7 @@ router = APIRouter(tags=["client"], dependencies=[Depends(require_login)], inclu
 
 def safe_back(target: str) -> str:
     """Nur Adressen innerhalb von „Bibliothek“/„Durchsuchen“ zulassen (kein Weiterleiten auf fremde Seiten)."""
-    if (target.startswith("/browse") or target.startswith("/library")) and "//" not in target and "\\" not in target and "\n" not in target:
+    if target.startswith(("/browse", "/library", "/title")) and "//" not in target and "\\" not in target and "\n" not in target:
         return target
     return "/browse"
 

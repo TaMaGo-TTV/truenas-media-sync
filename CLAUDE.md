@@ -354,6 +354,13 @@ docker-compose.yml # Beispiel-Stack für Dockhand/Portainer
   adult, ecchi) und `GET /api/poster?share=&title=`. Der TMDB-Schlüssel steht nie in Meldungen (nur letzte 4 Zeichen).
   Mit dem ECHTEN AniList geprüft (Treffer, Tags, Poster); TMDB nur mit Attrappe nach der Dokumentation, NICHT mit echtem
   Schlüssel. Phase 4b (Client zeigt Poster/Tags/Info, 18+ ausblenden) und 4c (Sperre je Client am Host) folgen
+- Neugestaltung Phase 4b (0.0.31): fertig. Client zeigt die Angaben des Hosts: Bibliothek mit Poster, Name vom Dienst, Tags
+  „18+“ (rot) und „Ecchi“ (violett); Suche findet auch über den Ordnernamen. Schalter „18+ ausblenden“ / „Ecchi ausblenden“
+  (`client_settings` hide_adult/hide_ecchi; nur sichtbar, wenn der Host Angaben liefert; bereits gewählte Titel bleiben
+  sichtbar; gilt auch in „Neu“). Poster holt der Client über `GET /poster` (der Browser hat keinen Token; nur echte Bilder
+  ≤ 3 MB; ein Host ohne Angaben/älterer Host: Platzhalter statt Poster). Neue Info-Seite `/title?share=&title=`: Poster,
+  Name, Jahr, Altersfreigabe, Genres, Beschreibung, ganzen Titel wählen, Staffeln mit Kästchen, Link zu allen Dateien.
+  Das 18+ Ausblenden ist nur eine Ansicht des Clients. Eine Sperre am Host je Client folgt in 4c
 - Prüfsummen laufen parallel je Datenträger (Pool). Engpass ist das Lesen der Platten, nicht CPU/RAM
   (xxh3 schafft ~11 GB/s je Kern, eine HDD ~0,2 GB/s)
 - Fortschritt wird vorerst per Abfrage alle 2 s aktualisiert (kein SSE); Wechsel auf SSE/HTMX später möglich
